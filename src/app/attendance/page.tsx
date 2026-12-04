@@ -10,6 +10,7 @@ import {
   LogIn,
   LogOut,
   Plus,
+  QrCode,
   Search,
   Trash2,
   UserX,
@@ -29,6 +30,7 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/providers/ToastProvider";
 import { pickLang, useI18n } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
+import { QrCheckInModal } from "@/components/attendance/QrCheckInModal";
 import { listAttendanceLogs, listBuildings, listMembers } from "@/services";
 import {
   emitAlertsRefresh,
@@ -75,6 +77,7 @@ export default function AttendancePage() {
 
   // Manual modal
   const [manualOpen, setManualOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
   const [mMemberId, setMMemberId] = useState("");
   const [mType, setMType] = useState<AttendanceLogType>("check_in");
   const [mDateTime, setMDateTime] = useState("");
@@ -385,10 +388,26 @@ export default function AttendancePage() {
           title={t.attendance.title}
           subtitle={t.attendance.subtitle}
           actions={
-            <Button type="button" onClick={openManualModal}>
-              <Plus className="h-4 w-4" />
-              {t.attendance.recordManual}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setQrOpen(true)}
+              >
+                <QrCode className="h-4 w-4" />
+                {pickLang(lang, {
+                  th: "เช็กชื่อด้วย QR",
+                  vi: "Điểm danh QR",
+                  en: "QR Check-In",
+                  zh: "QR 签到",
+                  lo: "ເຊັກຊື່ດ້ວຍ QR",
+                })}
+              </Button>
+              <Button type="button" onClick={openManualModal}>
+                <Plus className="h-4 w-4" />
+                {t.attendance.recordManual}
+              </Button>
+            </div>
           }
         />
 
@@ -769,6 +788,15 @@ export default function AttendancePage() {
           </div>
         </form>
       </Modal>
+
+      <QrCheckInModal
+        open={qrOpen}
+        onClose={() => setQrOpen(false)}
+        members={members}
+        buildings={buildings}
+        currentUserId={user?.id ?? null}
+        onRecorded={() => loadData(true)}
+      />
 
       <ConfirmDialog
         open={Boolean(deletingId)}
