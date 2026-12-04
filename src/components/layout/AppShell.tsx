@@ -15,6 +15,7 @@ import {
   Sparkles,
   UserPlus,
   Users,
+  Wrench,
   X,
 } from "lucide-react";
 import {
@@ -29,6 +30,7 @@ import {
   Profile2User,
   SecuritySafe,
   Setting2,
+  Setting4,
   Speedometer,
   UserSquare,
 } from "iconsax-reactjs";
@@ -133,6 +135,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isStudentAllowedRoute =
     pathname === "/" ||
     pathname.startsWith("/announcements") ||
+    pathname.startsWith("/maintenance") ||
     pathname.startsWith("/profile");
 
   useEffect(() => {
@@ -151,6 +154,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       "/fees",
       "/utilities",
       "/violations",
+      "/maintenance",
       "/announcements",
       "/reports",
       "/profile",
@@ -377,6 +381,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               icon: NotificationBing,
               badge: null as string | null,
             },
+            {
+              href: "/maintenance",
+              label: pickLang(lang, {
+                th: "แจ้งซ่อมบำรุง",
+                vi: "Bảo trì & Sửa chữa",
+                en: "Maintenance",
+                zh: "维修报修",
+                lo: "ແຈ້ງສ້ອມແປງ",
+              }),
+              icon: Setting4,
+              badge: null as string | null,
+            },
           ]
         : [
             {
@@ -432,6 +448,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 alerts.pendingViolationsCount > 0
                   ? String(alerts.pendingViolationsCount)
                   : null,
+            },
+            {
+              href: "/maintenance",
+              label: pickLang(lang, {
+                th: "แจ้งซ่อมบำรุง",
+                vi: "Bảo trì & Sửa chữa",
+                en: "Maintenance",
+                zh: "维修报修",
+                lo: "ແຈ້ງສ້ອມແປງ",
+              }),
+              icon: Setting4,
+              badge: null as string | null,
             },
             {
               href: "/announcements",
@@ -1033,6 +1061,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {(hideStaffChrome
             ? [
                 { href: "/", icon: LayoutDashboard, label: t.studentPortal.navLabel },
+                {
+                  href: "/maintenance",
+                  icon: Wrench,
+                  label: pickLang(lang, {
+                    th: "แจ้งซ่อม",
+                    vi: "Sửa chữa",
+                    en: "Maintenance",
+                    zh: "报修",
+                    lo: "ແຈ້ງສ້ອມ",
+                  }),
+                },
                 { href: "/announcements", icon: Bell, label: t.nav.announcements },
                 { href: "/profile", icon: Users, label: t.nav.profile },
               ]
