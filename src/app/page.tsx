@@ -21,6 +21,7 @@ import {
   Users,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { AnalyticsCharts } from "@/components/dashboard/AnalyticsCharts";
 import { StudentRoomPortal } from "@/components/student/StudentRoomPortal";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -853,6 +854,15 @@ export default function DashboardPage() {
             <DashboardCharts
               monthlyRevenueData={monthlyRevenueData}
               buildingOccupancyData={buildingOccupancyData}
+            />
+
+            {/* Advanced Analytics Charts */}
+            <AnalyticsCharts
+              buildings={buildings}
+              rooms={rooms}
+              members={members}
+              payments={payments}
+              attendanceLogs={attendanceLogs}
             />
 
             {/* Announcements Row */}
