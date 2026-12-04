@@ -14,6 +14,7 @@ import {
   Megaphone,
   Pin,
   Users,
+  Wrench,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -21,7 +22,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/providers/ToastProvider";
-import { useI18n } from "@/lib/i18n";
+import { pickLang, useI18n } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
 import { formatCurrency, formatDate, formatDateTime, getInitials } from "@/lib/utils";
 import type {
@@ -248,6 +249,48 @@ export function StudentRoomPortal() {
           </div>
         </div>
       </div>
+
+      {/* Quick Action: Online Maintenance Request */}
+      <Link
+        href="/maintenance"
+        className="group flex items-center justify-between gap-4 rounded-2xl border border-amber-200/90 bg-gradient-to-r from-amber-50 via-white to-white p-4 sm:p-5 shadow-2xs hover:border-amber-300 hover:shadow-sm transition-all"
+      >
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 group-hover:bg-amber-200/80 transition-colors">
+            <Wrench className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-sm sm:text-base font-bold text-slate-900">
+              {pickLang(lang, {
+                th: "แจ้งซ่อม / Maintenance",
+                vi: "Báo hỏng / Sửa chữa",
+                en: "Report Maintenance Issue",
+                zh: "在线报修 / Maintenance",
+                lo: "ແຈ້ງສ້ອມແປງ / Maintenance",
+              })}
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5 truncate">
+              {pickLang(lang, {
+                th: "แจ้งปัญหาอุปกรณ์ในห้องพักและติดตามสถานะการซ่อม",
+                vi: "Gửi yêu cầu sửa chữa thiết bị trong phòng và theo dõi tiến độ",
+                en: "Submit a room repair request and track progress",
+                zh: "提交房间设施报修申请并查看处理进度",
+                lo: "ແຈ້ງບັນຫາອຸປະກອນໃນຫ້ອງ ແລະ ຕິດຕາມສະຖານະການສ້ອມ",
+              })}
+            </p>
+          </div>
+        </div>
+        <span className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white shrink-0 group-hover:bg-amber-700 transition-colors">
+          {pickLang(lang, {
+            th: "แจ้งซ่อม",
+            vi: "Gửi yêu cầu",
+            en: "Open",
+            zh: "去报修",
+            lo: "ແຈ້ງສ້ອມ",
+          })}
+          <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+        </span>
+      </Link>
 
       {/* Roommates List (Strictly Scoped to This Room) */}
       <div className="rounded-2xl border border-slate-200/90 bg-white shadow-2xs overflow-hidden">
