@@ -16,6 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { ContractExpiryBanner } from "@/components/members/ContractExpiryBanner";
 import { ImportExcelModal } from "@/components/members/ImportExcelModal";
 import { MemberDetailModal, MemberFormModal, type MemberFormState } from "@/components/members/MemberModals";
 import { ResidenceCertificateModal } from "@/components/members/ResidenceCertificate";
@@ -587,6 +588,15 @@ export default function MembersPage() {
             </Select>
           </div>
         </FilterBar>
+
+        {/* Contract Expiry Alerts */}
+        {!loading && (
+          <ContractExpiryBanner
+            members={members}
+            canEdit={isAdminOrAbove}
+            onExtended={refreshAfterMutation}
+          />
+        )}
 
         {/* Members Table & Mobile Cards */}
         <div className="rounded-2xl border border-slate-200/90 bg-white shadow-2xs overflow-hidden">
