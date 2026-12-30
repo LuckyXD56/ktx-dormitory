@@ -15,6 +15,10 @@ export interface MemberInput {
   check_in_date: string;
   status: MemberStatus;
   notes?: string | null;
+  guardian_name?: string | null;
+  guardian_phone?: string | null;
+  guardian_relation?: string | null;
+  emergency_note?: string | null;
 }
 
 export async function listMembers(options?: {
@@ -56,6 +60,10 @@ export async function createMember(input: MemberInput): Promise<Member> {
       check_in_date: input.check_in_date,
       status: input.status,
       notes: input.notes?.trim() ?? "",
+      ...(input.guardian_name !== undefined ? { guardian_name: input.guardian_name?.trim() ?? "" } : {}),
+      ...(input.guardian_phone !== undefined ? { guardian_phone: input.guardian_phone?.trim() ?? "" } : {}),
+      ...(input.guardian_relation !== undefined ? { guardian_relation: input.guardian_relation?.trim() ?? "" } : {}),
+      ...(input.emergency_note !== undefined ? { emergency_note: input.emergency_note?.trim() ?? "" } : {}),
     })
     .select("*, room:rooms(*, building:buildings(*))")
     .single();
@@ -84,6 +92,10 @@ export async function updateMember(
   if (input.check_in_date !== undefined) payload.check_in_date = input.check_in_date;
   if (input.status !== undefined) payload.status = input.status;
   if (input.notes !== undefined) payload.notes = input.notes?.trim() ?? "";
+  if (input.guardian_name !== undefined) payload.guardian_name = input.guardian_name?.trim() ?? "";
+  if (input.guardian_phone !== undefined) payload.guardian_phone = input.guardian_phone?.trim() ?? "";
+  if (input.guardian_relation !== undefined) payload.guardian_relation = input.guardian_relation?.trim() ?? "";
+  if (input.emergency_note !== undefined) payload.emergency_note = input.emergency_note?.trim() ?? "";
 
   const { error } = await supabase.from("members").update(payload).eq("id", id);
   assertNoError(error, "Failed to update member");

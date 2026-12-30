@@ -1,0 +1,24 @@
+{
+  "name": "KTX Dormitory Management | ระบบจัดการหอพัก",
+  "short_name": "KTX Dorm",
+  "description": "Multilingual Dormitory Management System (TH, VI, EN, ZH, LO) for UED Đà Nẵng",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b3c7d",
+  "theme_color": "#0d4b97",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

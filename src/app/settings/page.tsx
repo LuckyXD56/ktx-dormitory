@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
+import { NotificationChannelsCard } from "@/components/settings/NotificationChannelsCard";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/providers/ToastProvider";
 import { pickLang, useI18n } from "@/lib/i18n";
@@ -168,6 +169,8 @@ export default function SettingsPage() {
             </Link>
           </div>
         </div>
+
+        <NotificationChannelsCard />
       </div>
     </AppShell>
   );

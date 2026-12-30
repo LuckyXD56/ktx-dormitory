@@ -21,7 +21,9 @@ import {
 import {
   AddSquare,
   Buildings,
+  Calendar,
   ClipboardTick,
+  Clock,
   Crown,
   DocumentText,
   Flash,
@@ -135,6 +137,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isStudentAllowedRoute =
     pathname === "/" ||
     pathname.startsWith("/announcements") ||
+    pathname.startsWith("/calendar") ||
     pathname.startsWith("/maintenance") ||
     pathname.startsWith("/profile");
 
@@ -155,8 +158,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       "/utilities",
       "/violations",
       "/maintenance",
+      "/calendar",
       "/announcements",
       "/reports",
+      "/audit-logs",
       "/profile",
       "/settings",
       "/glassy-demo",
@@ -382,6 +387,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               badge: null as string | null,
             },
             {
+              href: "/calendar",
+              label: pickLang(lang, {
+                th: "ปฏิทินกิจกรรม",
+                vi: "Lịch hoạt động",
+                en: "Calendar",
+                zh: "活动日历",
+                lo: "ປະຕິທິນກິດຈະກຳ",
+              }),
+              icon: Calendar,
+              badge: null as string | null,
+            },
+            {
               href: "/maintenance",
               label: pickLang(lang, {
                 th: "แจ้งซ่อมบำรุง",
@@ -468,6 +485,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               badge: null as string | null,
             },
             {
+              href: "/calendar",
+              label: pickLang(lang, {
+                th: "ปฏิทินกิจกรรม",
+                vi: "Lịch hoạt động",
+                en: "Calendar",
+                zh: "活动日历",
+                lo: "ປະຕິທິນກິດຈະກຳ",
+              }),
+              icon: Calendar,
+              badge: null as string | null,
+            },
+            {
               href: "/reports",
               label: t.nav.reports,
               icon: DocumentText,
@@ -502,6 +531,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               badge: null as string | null,
             },
             {
+              href: "/audit-logs",
+              label: pickLang(lang, {
+                th: "ประวัติระบบ (Audit)",
+                vi: "Nhật ký (Audit)",
+                en: "Audit Logs",
+                zh: "审计日志",
+                lo: "ປະຫວັດລະບົບ",
+              }),
+              icon: Clock,
+              badge: null as string | null,
+            },
+            {
               href: "/settings",
               label: t.nav.settings,
               icon: Setting2,
@@ -514,7 +555,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               badge: "Pro",
             },
           ],
-    [hideStaffChrome, t]
+    [hideStaffChrome, t, lang]
   );
 
   const q = sidebarSearch.trim().toLowerCase();

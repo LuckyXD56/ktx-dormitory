@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/select";
 import { formatDate, getInitials } from "@/lib/utils";
+import { pickLang, useI18n } from "@/lib/i18n";
 import type {
   Language,
   Member,
@@ -27,6 +28,10 @@ export interface MemberFormState {
   check_in_date: string;
   status: MemberStatus;
   notes: string;
+  guardian_name?: string;
+  guardian_phone?: string;
+  guardian_relation?: string;
+  emergency_note?: string;
 }
 
 interface MemberFormModalProps {
@@ -79,6 +84,7 @@ export function MemberFormModal({
   onSubmit,
   labels,
 }: MemberFormModalProps) {
+  const { lang } = useI18n();
   return (
     <Modal
       open={open}
@@ -254,6 +260,92 @@ export function MemberFormModal({
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-navy-600 focus:outline-none focus:ring-2 focus:ring-navy-500/15"
             />
           </div>
+
+          <div className="sm:col-span-2 rounded-xl border border-sky-100 bg-sky-50/50 p-3.5 space-y-3">
+            <p className="text-xs font-bold text-sky-900">
+              {pickLang(lang, {
+                th: "ข้อมูลผู้ปกครอง & ติดต่อฉุกเฉิน",
+                vi: "Thông tin phụ huynh & liên hệ khẩn cấp",
+                en: "Guardian & Emergency Contact",
+                zh: "监护人与紧急联系人",
+                lo: "ຂໍ້ມູນຜູ້ປົກຄອງ ແລະ ຕິດຕໍ່ສຸກເສີນ",
+              })}
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  {pickLang(lang, {
+                    th: "ชื่อผู้ปกครอง",
+                    vi: "Họ tên phụ huynh",
+                    en: "Guardian Name",
+                    zh: "监护人姓名",
+                    lo: "ຊື່ຜູ້ປົກຄອງ",
+                  })}
+                </label>
+                <Input
+                  type="text"
+                  value={form.guardian_name ?? ""}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, guardian_name: e.target.value }))
+                  }
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  {pickLang(lang, {
+                    th: "เบอร์โทรฉุกเฉิน",
+                    vi: "SĐT khẩn cấp",
+                    en: "Emergency Phone",
+                    zh: "紧急电话",
+                    lo: "ເບີໂທສຸກເສີນ",
+                  })}
+                </label>
+                <Input
+                  type="text"
+                  value={form.guardian_phone ?? ""}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, guardian_phone: e.target.value }))
+                  }
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  {pickLang(lang, {
+                    th: "ความสัมพันธ์",
+                    vi: "Quan hệ",
+                    en: "Relationship",
+                    zh: "关系",
+                    lo: "ຄວາມສຳພັນ",
+                  })}
+                </label>
+                <Input
+                  type="text"
+                  value={form.guardian_relation ?? ""}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, guardian_relation: e.target.value }))
+                  }
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                {pickLang(lang, {
+                  th: "หมายเหตุฉุกเฉิน",
+                  vi: "Ghi chú khẩn cấp",
+                  en: "Emergency Note",
+                  zh: "紧急备注",
+                  lo: "ໝາຍເຫດສຸກເສີນ",
+                })}
+              </label>
+              <Input
+                type="text"
+                value={form.emergency_note ?? ""}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, emergency_note: e.target.value }))
+                }
+              />
+            </div>
+          </div>
         </div>
 
         <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
@@ -373,6 +465,38 @@ export function MemberDetailModal({
               <p className="font-medium">{member.notes || "-"}</p>
             </div>
           </div>
+          {(member.guardian_name || member.guardian_phone || member.guardian_relation || member.emergency_note) && (
+            <div className="rounded-xl border border-sky-200/80 bg-sky-50/60 p-4 space-y-2">
+              <p className="text-xs font-bold text-sky-900">
+                {pickLang(lang, {
+                  th: "ข้อมูลผู้ปกครอง & ติดต่อฉุกเฉิน",
+                  vi: "Phụ huynh & liên hệ khẩn cấp",
+                  en: "Guardian & Emergency Contact",
+                  zh: "监护人与紧急联系人",
+                  lo: "ຂໍ້ມູນຜູ້ປົກຄອງ ແລະ ຕິດຕໍ່ສຸກເສີນ",
+                })}
+              </p>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div>
+                  <span className="text-slate-500">{pickLang(lang, { th: "ชื่อ", vi: "Tên", en: "Name", zh: "姓名", lo: "ຊື່" })}: </span>
+                  <span className="font-semibold text-slate-800">{member.guardian_name || "-"}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500">{pickLang(lang, { th: "ความสัมพันธ์", vi: "Quan hệ", en: "Relation", zh: "关系", lo: "ຄວາມສຳພັນ" })}: </span>
+                  <span className="font-semibold text-slate-800">{member.guardian_relation || "-"}</span>
+                </div>
+                <div className="col-span-2">
+                  <span className="text-slate-500">{pickLang(lang, { th: "เบอร์โทร", vi: "SĐT", en: "Phone", zh: "电话", lo: "ເບີໂທ" })}: </span>
+                  <span className="font-semibold text-sky-800">{member.guardian_phone || "-"}</span>
+                </div>
+                {member.emergency_note && (
+                  <div className="col-span-2 text-slate-700">
+                    {member.emergency_note}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </Modal>

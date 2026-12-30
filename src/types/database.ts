@@ -70,8 +70,13 @@ export interface Member {
   phone: string;
   room_id: string | null;
   check_in_date: string;
+  contract_end_date?: string | null;
   status: MemberStatus;
   notes: string | null;
+  guardian_name?: string | null;
+  guardian_phone?: string | null;
+  guardian_relation?: string | null;
+  emergency_note?: string | null;
   created_at: string;
   updated_at: string;
   room?: (Room & { building?: Building | null }) | null;

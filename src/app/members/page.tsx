@@ -80,6 +80,10 @@ const emptyForm = (suggestedCode = ""): MemberFormState => ({
   check_in_date: getTodayYYYYMMDD(),
   status: "active",
   notes: "",
+  guardian_name: "",
+  guardian_phone: "",
+  guardian_relation: "",
+  emergency_note: "",
 });
 
 export default function MembersPage() {
@@ -313,6 +317,10 @@ export default function MembersPage() {
       check_in_date: m.check_in_date,
       status: m.status,
       notes: m.notes ?? "",
+      guardian_name: m.guardian_name ?? "",
+      guardian_phone: m.guardian_phone ?? "",
+      guardian_relation: m.guardian_relation ?? "",
+      emergency_note: m.emergency_note ?? "",
     });
     setModalOpen(true);
   };
@@ -335,6 +343,10 @@ export default function MembersPage() {
         check_in_date: form.check_in_date,
         status: form.status,
         notes: form.notes.trim(),
+        guardian_name: form.guardian_name?.trim() ?? "",
+        guardian_phone: form.guardian_phone?.trim() ?? "",
+        guardian_relation: form.guardian_relation?.trim() ?? "",
+        emergency_note: form.emergency_note?.trim() ?? "",
       };
 
       if (editingMember) {
