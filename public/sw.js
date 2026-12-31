@@ -1,5 +1,5 @@
-const CACHE_NAME = "ktx-dorm-shell-v2";
-const SHELL_ASSETS = ["/manifest.json", "/logo.png"];
+const CACHE_NAME = "ktx-dorm-shell-v3";
+const SHELL_ASSETS = ["/manifest.json", "/logo.png", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
