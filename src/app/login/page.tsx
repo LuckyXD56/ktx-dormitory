@@ -62,7 +62,20 @@ export default function LoginPage() {
         password,
       });
       if (error) {
-        showToast(error.message, "error");
+        const raw = (error.message || "").trim();
+        const isOpaque = !raw || raw === "{}";
+        showToast(
+          isOpaque
+            ? pickLang(lang, {
+                th: "เกิดข้อผิดพลาดในการเข้าสู่ระบบ กรุณาลองใหม่อีกครั้ง",
+                vi: "Đã xảy ra lỗi khi đăng nhập. Vui lòng thử lại.",
+                en: "Sign-in failed. Please try again.",
+                zh: "登录失败，请重试。",
+                lo: "ເກີດຂໍ້ຜິດພາດໃນການເຂົ້າສູ່ລະບົບ ກະລຸນາລອງໃໝ່ອີກຄັ້ງ",
+              })
+            : raw,
+          "error"
+        );
         return;
       }
       if (data.user) {
@@ -135,7 +148,20 @@ export default function LoginPage() {
         },
       });
       if (error) {
-        showToast(error.message, "error");
+        const raw = (error.message || "").trim();
+        const isOpaque = !raw || raw === "{}";
+        showToast(
+          isOpaque
+            ? pickLang(lang, {
+                th: "ระบบส่งอีเมลยืนยันขัดข้อง (กรุณาแจ้ง Admin ตรวจสอบการตั้งค่า SMTP)",
+                vi: "Không thể gửi email xác nhận (vui lòng báo Admin kiểm tra cấu hình SMTP).",
+                en: "Unable to send confirmation email (please ask Admin to check SMTP settings).",
+                zh: "无法发送验证邮件（请联系管理员检查 SMTP 设置）。",
+                lo: "ລະບົບສົ່ງອີເມວຢືນຢັນຂັດຂ້ອງ (ກະລຸນາແຈ້ງ Admin ກວດສອບການຕັ້ງຄ່າ SMTP)",
+              })
+            : raw,
+          "error"
+        );
         return;
       }
 
