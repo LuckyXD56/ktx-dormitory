@@ -138,26 +138,6 @@ export interface Payment {
   room?: (Room & { building?: Building | null }) | null;
 }
 
-export interface UtilityReading {
-  id: string;
-  room_id: string;
-  billing_month: string;
-  elec_prev: number;
-  elec_curr: number;
-  elec_rate: number;
-  water_prev: number;
-  water_curr: number;
-  water_rate: number;
-  elec_amount: number;
-  water_amount: number;
-  billed_to_payments: boolean;
-  notes: string | null;
-  recorded_by: string | null;
-  created_at: string;
-  updated_at: string;
-  room?: (Room & { building?: Building | null }) | null;
-}
-
 export interface Violation {
   id: string;
   member_id: string;

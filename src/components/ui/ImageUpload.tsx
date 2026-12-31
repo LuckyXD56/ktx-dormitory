@@ -4,6 +4,11 @@ import React, { useEffect, useRef, useState } from "react";
 import { Image as ImageIcon, Loader2, Upload, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { pickLang, useI18n } from "@/lib/i18n";
+import {
+  compressImageForUpload,
+  extractDormFilePath,
+  formatBytes,
+} from "@/lib/image";
 import { useToast } from "@/components/providers/ToastProvider";
 
 interface ImageUploadProps {
@@ -24,6 +29,7 @@ export function ImageUpload({
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [imgError, setImgError] = useState(false);
+  const [sizeHint, setSizeHint] = useState<string | null>(null);
 
   useEffect(() => {
     setImgError(false);
@@ -47,14 +53,14 @@ export function ImageUpload({
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size > 15 * 1024 * 1024) {
       showToast(
         pickLang(lang, {
-          th: "ขนาดไฟล์รูปภาพต้องไม่เกิน 5 MB",
-          vi: "Kích thước ảnh tối đa là 5MB.",
-          en: "Image file size must not exceed 5 MB.",
-          zh: "图片文件大小不能超过 5 MB。",
-          lo: "ຂະໜາດໄຟລ໌ຮູບພາບຕ້ອງບໍ່ເກີນ 5 MB",
+          th: "ขนาดไฟล์รูปภาพต้องไม่เกิน 15 MB",
+          vi: "Kích thước ảnh tối đa là 15MB.",
+          en: "Image file size must not exceed 15 MB.",
+          zh: "图片文件大小不能超过 15 MB。",
+          lo: "ຂະໜາດໄຟລ໌ຮູບພາບຕ້ອງບໍ່ເກີນ 15 MB",
         }),
         "error"
       );
@@ -66,28 +72,50 @@ export function ImageUpload({
 
     setUploading(true);
     try {
-      const ext = file.name.split(".").pop() || "jpg";
+      const isAvatar = folder === "avatars";
+      const compressed = await compressImageForUpload(file, {
+        maxSize: isAvatar ? 512 : 1400,
+        squareCrop: isAvatar,
+        quality: isAvatar ? 0.82 : 0.8,
+      });
+
+      const ext = compressed.file.name.split(".").pop() || "webp";
       const filePath = `${folder}/${Date.now()}-${Math.random()
         .toString(36)
         .slice(2, 8)}.${ext}`;
 
       const { error } = await supabase.storage
         .from("dorm-files")
-        .upload(filePath, file, { upsert: true });
+        .upload(filePath, compressed.file, {
+          upsert: true,
+          cacheControl: "31536000",
+          contentType: compressed.file.type,
+        });
 
       if (error) {
         showToast(error.message, "error");
         return;
       }
 
+      const oldPath = extractDormFilePath(value);
       const { data } = supabase.storage
         .from("dorm-files")
         .getPublicUrl(filePath);
 
       if (data?.publicUrl) {
         setImgError(false);
+        setSizeHint(
+          compressed.compressedBytes < compressed.originalBytes
+            ? `${formatBytes(compressed.originalBytes)} → ${formatBytes(compressed.compressedBytes)}`
+            : formatBytes(compressed.compressedBytes)
+        );
         onChange(data.publicUrl);
+        if (oldPath && oldPath !== filePath && oldPath.startsWith(`${folder}/`)) {
+          supabase.storage.from("dorm-files").remove([oldPath]).catch(() => {});
+        }
       }
+    } catch {
+      showToast(t.common.errorGeneric, "error");
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -110,13 +138,17 @@ export function ImageUpload({
                 src={value}
                 alt="Preview"
                 loading="lazy"
+                decoding="async"
                 onError={() => setImgError(true)}
                 className="h-full w-full object-cover"
               />
               <button
                 type="button"
                 aria-label="Remove image"
-                onClick={() => onChange("")}
+                onClick={() => {
+                  setSizeHint(null);
+                  onChange("");
+                }}
                 className="absolute right-0.5 top-0.5 rounded-full bg-slate-900/70 p-0.5 text-white hover:bg-slate-900"
               >
                 <X className="h-3 w-3" />
@@ -150,6 +182,11 @@ export function ImageUpload({
               )}
               {t.common.uploadImage}
             </button>
+            {sizeHint && (
+              <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                WebP {sizeHint}
+              </span>
+            )}
           </div>
           <input
             type="url"

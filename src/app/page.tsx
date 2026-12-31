@@ -21,11 +21,22 @@ import {
   Users,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { AnalyticsCharts } from "@/components/dashboard/AnalyticsCharts";
 import { StudentRoomPortal } from "@/components/student/StudentRoomPortal";
+
+const AnalyticsCharts = dynamic(
+  () =>
+    import("@/components/dashboard/AnalyticsCharts").then(
+      (mod) => mod.AnalyticsCharts
+    ),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-72 rounded-2xl" />,
+  }
+);
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { createClient } from "@/lib/supabase/client";
 import { fetchDashboardSnapshot } from "@/services";
 import {
@@ -40,7 +51,7 @@ import {
 import { pickLang, useI18n } from "@/lib/i18n";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/providers/ToastProvider";
-import { formatCurrency, formatDateTime, getInitials } from "@/lib/utils";
+import { formatCurrency, formatDateTime } from "@/lib/utils";
 import type {
   Announcement,
   AttendanceLog,
@@ -802,18 +813,7 @@ export default function DashboardPage() {
                           key={m.id}
                           className="flex items-center gap-3 rounded-xl border border-slate-200 p-2.5"
                         >
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-navy-100 text-xs font-bold text-navy-800 overflow-hidden">
-                            {m.avatar_url ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={m.avatar_url}
-                                alt={m.full_name}
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              getInitials(m.full_name)
-                            )}
-                          </div>
+                          <UserAvatar src={m.avatar_url} name={m.full_name} size="md" />
                           <div className="min-w-0 flex-1">
                             <p className="text-sm font-semibold text-slate-900 truncate">
                               {m.full_name}

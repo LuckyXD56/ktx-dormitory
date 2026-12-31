@@ -6,7 +6,8 @@ import { ImageUpload } from "@/components/ui/ImageUpload";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/select";
-import { formatDate, getInitials } from "@/lib/utils";
+import { UserAvatar } from "@/components/ui/UserAvatar";
+import { formatDate } from "@/lib/utils";
 import { pickLang, useI18n } from "@/lib/i18n";
 import type {
   Language,
@@ -406,18 +407,12 @@ export function MemberDetailModal({
       {member && (
         <div className="space-y-4 text-sm">
           <div className="flex items-center gap-4">
-            <div className="h-16 w-16 rounded-2xl bg-navy-100 text-navy-800 font-bold text-lg flex items-center justify-center overflow-hidden">
-              {member.avatar_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={member.avatar_url}
-                  alt={member.full_name}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                getInitials(member.full_name)
-              )}
-            </div>
+            <UserAvatar
+              src={member.avatar_url}
+              name={member.full_name}
+              size="lg"
+              shape="rounded"
+            />
             <div>
               <p className="font-bold text-slate-900 text-base">
                 {member.full_name}

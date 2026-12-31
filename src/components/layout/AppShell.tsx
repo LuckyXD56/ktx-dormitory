@@ -37,7 +37,7 @@ import {
   Speedometer,
   UserSquare,
 } from "iconsax-reactjs";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -345,7 +345,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         () => scheduleSync(table)
       );
     });
-    channel.subscribe((status) => {
+    channel.subscribe((status: string) => {
       if (status === "SUBSCRIBED") setSyncState("live");
       else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT")
         setSyncState(navigator.onLine ? "connecting" : "offline");
@@ -797,7 +797,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <SidebarFooter className="border-t border-slate-200/70 p-3.5 space-y-2">
           {profile && (
             <div className="flex w-full items-center gap-3 rounded-xl p-2 bg-slate-50/80 border border-slate-200/60">
-              <Avatar className="h-9 w-9 shrink-0">
+              <Avatar className="h-9 w-9 shrink-0 ring-1 ring-slate-200/80">
+                {profile.avatar_url && (
+                  <AvatarImage
+                    src={profile.avatar_url}
+                    alt={profile.full_name}
+                    className="object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                )}
                 <AvatarFallback className="bg-primary/10 font-bold text-primary text-xs">
                   {getInitials(profile.full_name)}
                 </AvatarFallback>

@@ -5,6 +5,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
 } from "react";
 import type { User } from "@supabase/supabase-js";
@@ -165,7 +166,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(
-      (_event: string, session: { user: User | null } | null) => {
+      (event: string, session: { user: User } | null) => {
+        // INITIAL_SESSION duplicates the explicit getSession() call above
+        if (event === "INITIAL_SESSION") return;
         const nextUser = session?.user ?? null;
         setUser(nextUser);
         if (nextUser) {
@@ -210,21 +213,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const isAdminOrAbove = role === "super_admin" || role === "admin";
   const isStudent = role === "student";
 
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      user,
+      profile,
+      profileError,
+      role,
+      loading,
+      isAdminOrAbove,
+      isSuperAdmin,
+      isStudent,
+      refreshProfile,
+      signOut,
+    }),
+    [user, profile, profileError, role, loading, isAdminOrAbove, isSuperAdmin, isStudent, refreshProfile, signOut]
+  );
+
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        profile,
-        profileError,
-        role,
-        loading,
-        isAdminOrAbove,
-        isSuperAdmin,
-        isStudent,
-        refreshProfile,
-        signOut,
-      }}
-    >
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );

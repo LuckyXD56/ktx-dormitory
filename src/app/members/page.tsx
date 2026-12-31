@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   ArrowLeftRight,
   ArrowUpDown,
@@ -8,6 +9,7 @@ import {
   Eye,
   FileSpreadsheet,
   FileText,
+  Images,
   LogIn,
   LogOut,
   Plus,
@@ -17,10 +19,25 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { ContractExpiryBanner } from "@/components/members/ContractExpiryBanner";
-import { ImportExcelModal } from "@/components/members/ImportExcelModal";
 import { MemberDetailModal, MemberFormModal, type MemberFormState } from "@/components/members/MemberModals";
-import { ResidenceCertificateModal } from "@/components/members/ResidenceCertificate";
 import { RoomTransferModal } from "@/components/members/RoomTransferModal";
+import { UserAvatar } from "@/components/ui/UserAvatar";
+
+const ImportExcelModal = dynamic(
+  () => import("@/components/members/ImportExcelModal").then((m) => m.ImportExcelModal),
+  { ssr: false }
+);
+const BulkPhotoUploadModal = dynamic(
+  () => import("@/components/members/BulkPhotoUploadModal").then((m) => m.BulkPhotoUploadModal),
+  { ssr: false }
+);
+const ResidenceCertificateModal = dynamic(
+  () =>
+    import("@/components/members/ResidenceCertificate").then(
+      (m) => m.ResidenceCertificateModal
+    ),
+  { ssr: false }
+);
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -51,7 +68,7 @@ import {
   setCached,
   subscribeDormSync,
 } from "@/lib/cache";
-import { formatDate, getInitials, getTodayYYYYMMDD } from "@/lib/utils";
+import { formatDate, getTodayYYYYMMDD } from "@/lib/utils";
 import type {
   Building,
   Member,
@@ -121,6 +138,7 @@ export default function MembersPage() {
   const [deleting, setDeleting] = useState(false);
 
   const [importOpen, setImportOpen] = useState(false);
+  const [bulkPhotoOpen, setBulkPhotoOpen] = useState(false);
   const [transferMember, setTransferMember] = useState<Member | null>(null);
   const [certMember, setCertMember] = useState<Member | null>(null);
 
@@ -485,6 +503,21 @@ export default function MembersPage() {
               <Button
                 type="button"
                 variant="outline"
+                onClick={() => setBulkPhotoOpen(true)}
+                className="gap-1.5"
+              >
+                <Images className="h-4 w-4 text-navy-600" />
+                {pickLang(lang, {
+                  th: "อัปโหลดรูปหมู่",
+                  vi: "Tải ảnh hàng loạt",
+                  en: "Bulk Photos",
+                  zh: "批量上传头像",
+                  lo: "ອັບໂຫຼດຮູບໝູ່",
+                })}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
                 onClick={() => setImportOpen(true)}
                 className="gap-1.5"
               >
@@ -638,18 +671,7 @@ export default function MembersPage() {
                           onChange={() => toggleSelect(m.id)}
                           className="h-4 w-4 rounded border-slate-300 shrink-0"
                         />
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-navy-100 text-xs font-bold text-navy-800 overflow-hidden">
-                          {m.avatar_url ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={m.avatar_url}
-                              alt={m.full_name}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            getInitials(m.full_name)
-                          )}
-                        </div>
+                        <UserAvatar src={m.avatar_url} name={m.full_name} size="md" />
                         <div className="min-w-0">
                           <p className="font-semibold text-slate-900 truncate">
                             {m.full_name}
@@ -815,18 +837,7 @@ export default function MembersPage() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy-100 text-xs font-bold text-navy-800 overflow-hidden">
-                            {m.avatar_url ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={m.avatar_url}
-                                alt={m.full_name}
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              getInitials(m.full_name)
-                            )}
-                          </div>
+                          <UserAvatar src={m.avatar_url} name={m.full_name} size="sm" />
                           <div>
                             <p className="font-semibold text-slate-900">
                               {m.full_name}
@@ -1034,6 +1045,25 @@ export default function MembersPage() {
             );
             await refreshAfterMutation();
           }
+        }}
+      />
+
+      <BulkPhotoUploadModal
+        open={bulkPhotoOpen}
+        onClose={() => setBulkPhotoOpen(false)}
+        members={members}
+        onUploaded={async (count) => {
+          showToast(
+            pickLang(lang, {
+              th: `อัปโหลดรูปโปรไฟล์สำเร็จ ${count} รูป`,
+              vi: `Đã tải lên ${count} ảnh đại diện`,
+              en: `Uploaded ${count} profile photos`,
+              zh: `成功上传 ${count} 张头像`,
+              lo: `ອັບໂຫຼດຮູບໂປຣໄຟລ໌ສຳເລັດ ${count} ຮູບ`,
+            }),
+            "success"
+          );
+          await refreshAfterMutation();
         }}
       />
 

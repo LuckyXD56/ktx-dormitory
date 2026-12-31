@@ -4,7 +4,7 @@ import { getSupabaseEnv, isSupabaseConfigured } from "@/lib/supabase/config";
 
 const PUBLIC_PATHS = ["/login", "/setup"];
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (
@@ -52,7 +52,7 @@ export async function middleware(request: NextRequest) {
     },
   });
 
-  // Use local JWT session check in middleware so page transitions & prefetches
+  // Use local JWT session check in proxy so page transitions & prefetches
   // do not block on a remote Supabase Auth round-trip; PostgreSQL RLS still verifies
   // the JWT cryptographically on every database query.
   const {

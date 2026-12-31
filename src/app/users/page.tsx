@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { BedDouble, KeyRound, Plus, Search, ShieldCheck, Trash2, UserCog, Users } from "lucide-react";
+import { BedDouble, KeyRound, Plus, Search, ShieldCheck, Trash2, Users } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Badge } from "@/components/ui/badge";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -365,8 +366,8 @@ export default function UsersPage() {
                         return (
                           <tr key={u.id} className="hover:bg-slate-50/80">
                             <td className="px-4 py-3">
-                              <div className="flex items-center gap-2">
-                                <UserCog className="h-4 w-4 text-navy-600" />
+                              <div className="flex items-center gap-2.5">
+                                <UserAvatar src={u.avatar_url} name={u.full_name} size="xs" />
                                 <span className="font-semibold text-slate-900">
                                   {u.full_name}
                                 </span>

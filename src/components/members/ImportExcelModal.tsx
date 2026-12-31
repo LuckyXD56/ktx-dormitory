@@ -10,7 +10,6 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import * as XLSX from "xlsx";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -46,11 +45,13 @@ interface Props {
 }
 
 /** Normalize Excel serial date or string date → "YYYY-MM-DD" */
-function normalizeDate(raw: unknown): string {
+function normalizeDate(
+  raw: unknown,
+  parseDateCode: (serial: number) => { y: number; m: number; d: number } | null
+): string {
   if (!raw) return getTodayYYYYMMDD();
   if (typeof raw === "number") {
-    // Excel serial date
-    const d = XLSX.SSF.parse_date_code(raw);
+    const d = parseDateCode(raw);
     if (d) {
       const mm = String(d.m).padStart(2, "0");
       const dd = String(d.d).padStart(2, "0");
@@ -77,7 +78,8 @@ function normalizeGender(raw: unknown): MemberGender {
 function parseRow(
   raw: Record<string, unknown>,
   idx: number,
-  rooms: (Room & { building?: Building | null })[]
+  rooms: (Room & { building?: Building | null })[],
+  parseDateCode: (serial: number) => { y: number; m: number; d: number } | null
 ): ImportRow {
   // Try multiple column name variants
   const get = (...keys: string[]): string =>
@@ -93,10 +95,12 @@ function parseRow(
   const student_code = get("Số hộ chiếu", "student_code", "ໜັງສືຜ່ານແດນ", "Passport", "Mã SV");
   const phone = get("phone", "Phone", "โทร", "SĐT") || "";
   const check_in_date = normalizeDate(
-    raw["Ngày đến"] ?? raw["check_in_date"] ?? raw["ວັນທີມາ"] ?? raw["Ngày vào"]
+    raw["Ngày đến"] ?? raw["check_in_date"] ?? raw["ວັນທີມາ"] ?? raw["Ngày vào"],
+    parseDateCode
   );
   const expected_checkout = normalizeDate(
-    raw["Ngày đi"] ?? raw["Ngày đi dự kiến"] ?? raw["ວັນທີກັບ"] ?? ""
+    raw["Ngày đi"] ?? raw["Ngày đi dự kiến"] ?? raw["ວັນທີກັບ"] ?? "",
+    parseDateCode
   );
   const notes_raw = get("Ghi chú", "notes", "ໝາຍເຫດ", "Tình trạng", "ສະຖານະ");
   const notes = notes_raw;
@@ -164,8 +168,9 @@ export function ImportExcelModal({ open, onClose, rooms, onImported }: Props) {
     (file: File) => {
       setFileName(file.name);
       const reader = new FileReader();
-      reader.onload = (ev) => {
+      reader.onload = async (ev) => {
         try {
+          const XLSX = await import("xlsx");
           const wb = XLSX.read(ev.target?.result, { type: "binary", cellDates: false });
           const ws = wb.Sheets[wb.SheetNames[0]];
           const json = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, {
@@ -173,7 +178,7 @@ export function ImportExcelModal({ open, onClose, rooms, onImported }: Props) {
             raw: true,
           });
           const parsed = json
-            .map((r, i) => parseRow(r, i + 1, rooms))
+            .map((r, i) => parseRow(r, i + 1, rooms, (serial) => XLSX.SSF.parse_date_code(serial)))
             .filter((r) => r.full_name); // skip blank rows
           setRows(parsed);
           setPhase("preview");
@@ -269,7 +274,9 @@ export function ImportExcelModal({ open, onClose, rooms, onImported }: Props) {
 
             {/* Download template */}
             <button
-              onClick={() => {
+              type="button"
+              onClick={async () => {
+                const XLSX = await import("xlsx");
                 const ws = XLSX.utils.aoa_to_sheet([
                   ["Họ và tên", "Giới tính", "Quốc tịch", "Tỉnh / แขวง", "Số hộ chiếu", "Nhà", "Phòng", "Ngày đến", "Ngày đi", "Ghi chú"],
                   ["NGUYEN VAN A", "Nam", "Lào", "Vientiane", "PA0000001", "1", "101", "2026-10-20", "2027-10-20", ""],

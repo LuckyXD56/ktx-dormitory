@@ -1,6 +1,7 @@
 "use client";
 
 import type { Language, Profile, UserRole } from "@/types/database";
+import { compressImageForUpload, extractDormFilePath } from "@/lib/image";
 import { assertNoError, requireSupabase, syncCaches } from "./supabaseHelper";
 
 export async function listProfiles(): Promise<Profile[]> {
@@ -65,16 +66,43 @@ export async function updateSelfProfile(
   syncCaches([], "profiles");
 }
 
-export async function uploadOwnAvatar(userId: string, file: File): Promise<string> {
+export async function uploadOwnAvatar(
+  userId: string,
+  file: File,
+  previousAvatarUrl?: string | null
+): Promise<{ publicUrl: string; originalBytes: number; compressedBytes: number }> {
   const supabase = requireSupabase();
-  const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+  const compressed = await compressImageForUpload(file, {
+    maxSize: 512,
+    squareCrop: true,
+    quality: 0.82,
+    maxInputBytes: 15 * 1024 * 1024,
+  });
+  const ext =
+    (compressed.file.name.split(".").pop() || "webp")
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "") || "webp";
   const path = `avatars/${userId}/avatar-${Date.now()}.${ext}`;
   const { error: uploadError } = await supabase.storage
     .from("dorm-files")
-    .upload(path, file, { upsert: true, cacheControl: "3600" });
+    .upload(path, compressed.file, {
+      upsert: true,
+      cacheControl: "31536000",
+      contentType: compressed.file.type,
+    });
   assertNoError(uploadError, "Failed to upload avatar");
+
+  const oldPath = extractDormFilePath(previousAvatarUrl);
+  if (oldPath && oldPath !== path && oldPath.startsWith(`avatars/${userId}/`)) {
+    supabase.storage.from("dorm-files").remove([oldPath]).catch(() => {});
+  }
+
   const { data } = supabase.storage.from("dorm-files").getPublicUrl(path);
-  return data.publicUrl;
+  return {
+    publicUrl: data.publicUrl,
+    originalBytes: compressed.originalBytes,
+    compressedBytes: compressed.compressedBytes,
+  };
 }
 
 export async function updateOwnStudentProfile(input: {

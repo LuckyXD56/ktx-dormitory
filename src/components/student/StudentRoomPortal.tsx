@@ -21,11 +21,12 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { InstallAppButton } from "@/components/pwa/InstallAppButton";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/providers/ToastProvider";
 import { pickLang, useI18n } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
-import { formatCurrency, formatDate, formatDateTime, getInitials } from "@/lib/utils";
+import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils";
 import type {
   Announcement,
   AttendanceLog,
@@ -411,9 +412,7 @@ export function StudentRoomPortal() {
                 className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3.5 hover:bg-slate-50/70 transition-colors"
               >
                 <div className="flex items-start sm:items-center gap-3 min-w-0">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-navy-100 text-navy-800 text-xs font-bold">
-                    {getInitials(m.full_name)}
-                  </div>
+                  <UserAvatar src={m.avatar_url} name={m.full_name} size="md" />
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-semibold text-slate-400 tabular-nums">

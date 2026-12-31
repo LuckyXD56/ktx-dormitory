@@ -144,14 +144,14 @@ export default function ProfilePage() {
       );
       return;
     }
-    if (file.size > 2 * 1024 * 1024) {
+    if (file.size > 15 * 1024 * 1024) {
       showToast(
         pickLang(lang, {
-          th: "ขนาดรูปภาพต้องไม่เกิน 2 MB",
-          vi: "Kích thước ảnh tối đa 2 MB",
-          en: "Image size must be 2 MB or smaller",
-          zh: "图片大小不能超过 2 MB",
-          lo: "ຂະໜາດຮູບພາບຕ້ອງບໍ່ເກີນ 2 MB",
+          th: "ขนาดรูปภาพต้องไม่เกิน 15 MB",
+          vi: "Kích thước ảnh tối đa 15 MB",
+          en: "Image size must be 15 MB or smaller",
+          zh: "图片大小不能超过 15 MB",
+          lo: "ຂະໜາດຮູບພາບຕ້ອງບໍ່ເກີນ 15 MB",
         }),
         "error"
       );
@@ -160,7 +160,7 @@ export default function ProfilePage() {
 
     setUploadingAvatar(true);
     try {
-      const publicUrl = await uploadOwnAvatar(profile.id, file);
+      const { publicUrl } = await uploadOwnAvatar(profile.id, file, avatarUrl);
       setAvatarUrl(publicUrl);
       if (isStudent && profile.member_id) {
         await updateOwnStudentProfile({
@@ -391,11 +391,11 @@ export default function ProfilePage() {
             </div>
             <p className="text-[11px] text-slate-400 pt-1">
               {pickLang(lang, {
-                th: "กดไอคอนกล้องเพื่ออัปโหลดรูปโปรไฟล์ (JPG/PNG/WEBP ไม่เกิน 2 MB)",
-                vi: "Nhấn biểu tượng máy ảnh để tải ảnh đại diện (JPG/PNG/WEBP tối đa 2 MB)",
-                en: "Click the camera icon to upload a profile photo (JPG/PNG/WEBP, max 2 MB)",
-                zh: "点击相机图标上传头像（JPG/PNG/WEBP，最大 2 MB）",
-                lo: "ກົດໄອຄອນກ້ອງເພື່ອອັບໂຫຼດຮູບໂປຣໄຟລ໌ (JPG/PNG/WEBP ບໍ່ເກີນ 2 MB)",
+                th: "กดไอคอนกล้องเพื่ออัปโหลดรูปโปรไฟล์ (รองรับสูงสุด 15 MB — ย่อเป็น WebP อัตโนมัติ)",
+                vi: "Nhấn biểu tượng máy ảnh để tải ảnh đại diện (tối đa 15 MB — tự nén WebP)",
+                en: "Click the camera icon to upload a photo (up to 15 MB — auto-compressed to WebP)",
+                zh: "点击相机图标上传头像（最大 15 MB，自动压缩为 WebP）",
+                lo: "ກົດໄອຄອນກ້ອງເພື່ອອັບໂຫຼດຮູບໂປຣໄຟລ໌ (ສູງສຸດ 15 MB — ຫຍໍ້ເປັນ WebP ອັດຕະໂນມັດ)",
               })}
             </p>
           </div>
