@@ -30,6 +30,7 @@ import {
   MoneyRecive,
   NotificationBing,
   Profile2User,
+  ScanBarcode,
   SecuritySafe,
   Setting2,
   Setting4,
@@ -540,6 +541,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 lo: "ປະຫວັດລະບົບ",
               }),
               icon: Clock,
+              badge: null as string | null,
+            },
+            {
+              href: "/qr-poster",
+              label: pickLang(lang, {
+                th: "โปสเตอร์ QR แจก นศ.",
+                vi: "Poster QR SV",
+                en: "QR Poster",
+                zh: "扫码海报",
+                lo: "ໂປສເຕີ QR",
+              }),
+              icon: ScanBarcode,
               badge: null as string | null,
             },
             {
