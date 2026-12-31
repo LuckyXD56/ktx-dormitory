@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { InstallAppButton } from "@/components/pwa/InstallAppButton";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -289,6 +290,7 @@ export function StudentRoomPortal() {
             {t.studentPortal.readOnlyBadge}
           </Badge>
         }
+        actions={<InstallAppButton compact />}
       />
 
       {/* Room Summary Card */}

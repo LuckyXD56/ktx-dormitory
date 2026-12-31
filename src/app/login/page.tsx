@@ -18,6 +18,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { ConstellationCanvas } from "@/components/auth/ConstellationCanvas";
+import { InstallAppButton } from "@/components/pwa/InstallAppButton";
 import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { createClient } from "@/lib/supabase/client";
 import { pickLang, useI18n } from "@/lib/i18n";
@@ -828,9 +829,10 @@ export default function LoginPage() {
                 </form>
               )}
 
-              {/* 5-Language Switcher */}
+              {/* 5-Language Switcher & Install App */}
               <div className="pt-2 flex flex-col items-center gap-2.5">
                 <LanguageSwitcher variant="pills" />
+                <InstallAppButton compact />
                 <p className="inline-flex items-center gap-1 text-[11px] text-slate-400">
                   <ShieldCheck className="h-3 w-3 text-[#0d4b97]" />
                   <span>
