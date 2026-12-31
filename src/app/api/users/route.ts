@@ -177,3 +177,37 @@ export async function DELETE(request: Request) {
     );
   }
 }
+
+export async function PATCH(request: Request) {
+  try {
+    const ctx = await requireAdminContext();
+    if ("error" in ctx) return ctx.error;
+    const { adminClient } = ctx;
+
+    const body = await request.json();
+    const userId = String(body?.userId ?? "").trim();
+    const password = String(body?.password ?? "").trim();
+
+    if (!userId || password.length < 6) {
+      return NextResponse.json(
+        { error: "Valid userId and password (>= 6 chars) required" },
+        { status: 400 }
+      );
+    }
+
+    const { error } = await adminClient.auth.admin.updateUserById(userId, {
+      password,
+    });
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Server error" },
+      { status: 500 }
+    );
+  }
+}

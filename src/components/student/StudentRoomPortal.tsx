@@ -44,6 +44,8 @@ export function StudentRoomPortal() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [attendance, setAttendance] = useState<AttendanceLog[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [roomLinkCode, setRoomLinkCode] = useState("");
+  const [linkingRoom, setLinkingRoom] = useState(false);
 
   const loadRoomData = useCallback(async () => {
     const supabase = createClient();
@@ -175,6 +177,49 @@ export function StudentRoomPortal() {
     );
   }
 
+  const handleLinkRoom = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const supabase = createClient();
+    if (!supabase || !roomLinkCode.trim()) return;
+    setLinkingRoom(true);
+    try {
+      const { data, error } = await supabase.rpc("claim_student_room_by_code", {
+        p_student_code: roomLinkCode.trim(),
+      });
+      if (error) {
+        showToast(error.message, "error");
+        return;
+      }
+      const res = data as { matched?: boolean; error?: string; room_number?: string; building_name?: string } | null;
+      if (!res?.matched) {
+        showToast(
+          pickLang(lang, {
+            th: "ไม่พบรหัสนักศึกษาหรือเลขพาสปอร์ตนี้ในรายชื่อผู้พักอาศัย กรุณาตรวจสอบอีกครั้งหรือติดต่อ Admin",
+            vi: "Không tìm thấy mã sinh viên hoặc số hộ chiếu này trong danh sách nội trú. Vui lòng kiểm tra lại hoặc liên hệ Admin.",
+            en: "Student ID / passport not found in active residents. Please double-check or contact Admin.",
+            zh: "在当前住宿名单中未找到此学号或护照号，请核对或联系管理员。",
+            lo: "ບໍ່ພົບລະຫັດນັກສຶກສາ ຫຼື ເລກພາດສະປອດນີ້ໃນລາຍຊື່ຜູ້ພັກອາໄສ ກະລຸນາກວດສອບຄືນ ຫຼື ຕິດຕໍ່ Admin",
+          }),
+          "error"
+        );
+        return;
+      }
+      showToast(
+        pickLang(lang, {
+          th: `เชื่อมต่อห้อง ${res.building_name ?? ""} ${res.room_number ?? ""} สำเร็จ!`,
+          vi: `Đã liên kết phòng ${res.building_name ?? ""} ${res.room_number ?? ""} thành công!`,
+          en: `Linked to ${res.building_name ?? ""} ${res.room_number ?? ""} successfully!`,
+          zh: `已成功绑定房间 ${res.building_name ?? ""} ${res.room_number ?? ""}！`,
+          lo: `ເຊື່ອມຕໍ່ຫ້ອງ ${res.building_name ?? ""} ${res.room_number ?? ""} ສຳເລັດ!`,
+        }),
+        "success"
+      );
+      window.location.reload();
+    } finally {
+      setLinkingRoom(false);
+    }
+  };
+
   if (!profile?.room_id || !room) {
     return (
       <div className="space-y-6">
@@ -183,11 +228,50 @@ export function StudentRoomPortal() {
           subtitle={t.studentPortal.subtitle}
           icon={<BedDouble className="h-5 w-5" />}
         />
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6">
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-6 space-y-5">
           <EmptyState
             icon={<Building2 className="h-6 w-6" />}
             title={t.studentPortal.noRoomAssigned}
           />
+          <form
+            onSubmit={handleLinkRoom}
+            className="mx-auto max-w-md rounded-xl border border-amber-200 bg-white p-4 space-y-3 shadow-2xs"
+          >
+            <p className="text-xs font-semibold text-slate-800">
+              {pickLang(lang, {
+                th: "เชื่อมต่อห้องพักด้วยรหัสนักศึกษา / เลขพาสปอร์ต",
+                vi: "Liên kết phòng ở bằng mã SV / số hộ chiếu",
+                en: "Link your room with Student ID / Passport number",
+                zh: "使用学号 / 护照号绑定所属房间",
+                lo: "ເຊື່ອມຕໍ່ຫ້ອງພັກດ້ວຍລະຫັດນັກສຶກສາ / ເລກພາດສະປອດ",
+              })}
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                required
+                value={roomLinkCode}
+                onChange={(e) => setRoomLinkCode(e.target.value)}
+                placeholder="PA0600320 / 3120224192"
+                className="h-10 flex-1 rounded-xl border border-slate-200 px-3 text-sm font-mono uppercase focus:border-navy-500 focus:outline-none focus:ring-2 focus:ring-navy-500/15"
+              />
+              <button
+                type="submit"
+                disabled={linkingRoom}
+                className="h-10 shrink-0 rounded-xl bg-navy-700 px-4 text-xs font-semibold text-white hover:bg-navy-800 disabled:opacity-50 transition-colors"
+              >
+                {linkingRoom
+                  ? t.common.loading
+                  : pickLang(lang, {
+                      th: "เชื่อมต่อห้อง",
+                      vi: "Liên kết",
+                      en: "Link Room",
+                      zh: "绑定房间",
+                      lo: "ເຊື່ອມຕໍ່ຫ້ອງ",
+                    })}
+              </button>
+            </div>
+          </form>
         </div>
       </div>
     );

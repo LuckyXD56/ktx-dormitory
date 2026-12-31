@@ -14,6 +14,8 @@ import {
   Mail,
   ShieldAlert,
   ShieldCheck,
+  User,
+  UserPlus,
 } from "lucide-react";
 import { ConstellationCanvas } from "@/components/auth/ConstellationCanvas";
 import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
@@ -25,11 +27,16 @@ export default function LoginPage() {
   const { t, lang } = useI18n();
   const { showToast } = useToast();
   const heroRef = useRef<HTMLElement | null>(null);
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [fullName, setFullName] = useState("");
+  const [studentCode, setStudentCode] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [inactiveNotice, setInactiveNotice] = useState(false);
+  const [signupNotice, setSignupNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -71,6 +78,114 @@ export default function LoginPage() {
         }
         window.location.href = "/";
       }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSignUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const supabase = createClient();
+    if (!supabase) {
+      window.location.href = "/setup";
+      return;
+    }
+
+    if (password.length < 6) {
+      showToast(
+        pickLang(lang, {
+          th: "รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร",
+          vi: "Mật khẩu phải có ít nhất 6 ký tự",
+          en: "Password must be at least 6 characters",
+          zh: "密码至少需要 6 个字符",
+          lo: "ລະຫັດຜ່ານຕ້ອງມີຢ່າງໜ້ອຍ 6 ຕົວອັກສອນ",
+        }),
+        "error"
+      );
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      showToast(
+        pickLang(lang, {
+          th: "รหัสผ่านทั้งสองช่องไม่ตรงกัน",
+          vi: "Hai mật khẩu không khớp",
+          en: "Passwords do not match",
+          zh: "两次输入的密码不一致",
+          lo: "ລະຫັດຜ່ານທັງສອງຊ່ອງບໍ່ກົງກັນ",
+        }),
+        "error"
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    setSignupNotice(null);
+    try {
+      const trimmedCode = studentCode.trim().toUpperCase();
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          data: {
+            full_name: fullName.trim(),
+            role: "student",
+            preferred_language: lang,
+          },
+        },
+      });
+      if (error) {
+        showToast(error.message, "error");
+        return;
+      }
+
+      if (data.session) {
+        if (trimmedCode) {
+          const { data: claimData } = await supabase.rpc(
+            "claim_student_room_by_code",
+            { p_student_code: trimmedCode }
+          );
+          const claimed = claimData as { matched?: boolean; room_number?: string; building_name?: string } | null;
+          if (claimed?.matched) {
+            showToast(
+              pickLang(lang, {
+                th: `สมัครสำเร็จและเชื่อมต่อห้อง ${claimed.building_name ?? ""} ${claimed.room_number ?? ""} แล้ว!`,
+                vi: `Đăng ký thành công và đã liên kết phòng ${claimed.building_name ?? ""} ${claimed.room_number ?? ""}!`,
+                en: `Account created and linked to ${claimed.building_name ?? ""} ${claimed.room_number ?? ""}!`,
+                zh: `注册成功并已绑定房间 ${claimed.building_name ?? ""} ${claimed.room_number ?? ""}！`,
+                lo: `ສະໝັກສຳເລັດ ແລະ ເຊື່ອມຕໍ່ຫ້ອງ ${claimed.building_name ?? ""} ${claimed.room_number ?? ""} ແລ້ວ!`,
+              }),
+              "success"
+            );
+          } else {
+            showToast(
+              pickLang(lang, {
+                th: "สร้างบัญชีสำเร็จ! คุณสามารถเชื่อมต่อห้องพักได้จากหน้าหลัก",
+                vi: "Tạo tài khoản thành công! Bạn có thể liên kết phòng tại trang chủ.",
+                en: "Account created! You can link your room from the dashboard.",
+                zh: "账号创建成功！您可以在首页绑定您的房间。",
+                lo: "ສ້າງບັນຊີສຳເລັດ! ທ່ານສາມາດເຊື່ອມຕໍ່ຫ້ອງພັກໄດ້ຈາກໜ້າຫຼັກ",
+              }),
+              "info"
+            );
+          }
+        }
+        window.location.href = "/";
+        return;
+      }
+
+      setSignupNotice(
+        pickLang(lang, {
+          th: "สร้างบัญชีสำเร็จแล้ว! กรุณาตรวจสอบอีเมลเพื่อยืนยันบัญชี จากนั้นเข้าสู่ระบบและกรอกรหัสนักศึกษา/พาสปอร์ตเพื่อเชื่อมต่อห้องพัก",
+          vi: "Tạo tài khoản thành công! Vui lòng kiểm tra email để xác nhận, sau đó đăng nhập và nhập mã SV/hộ chiếu để liên kết phòng.",
+          en: "Account created! Please check your email to confirm your account, then sign in and enter your Student ID/Passport to link your room.",
+          zh: "账号创建成功！请前往邮箱验证后登录，并输入学号/护照号绑定房间。",
+          lo: "ສ້າງບັນຊີສຳເລັດແລ້ວ! ກະລຸນາກວດສອບອີເມວເພື່ອຢືນຢັນບັນຊີ ຈາກນັ້ນເຂົ້າສູ່ລະບົບ ແລະ ປ້ອນລະຫັດນັກສຶກສາ/ພາດສະປອດເພື່ອເຊື່ອມຕໍ່ຫ້ອງພັກ",
+        })
+      );
+      setMode("signin");
+      setPassword("");
+      setConfirmPassword("");
     } finally {
       setSubmitting(false);
     }
@@ -312,11 +427,11 @@ export default function LoginPage() {
           {/* Desktop Security Notice */}
           <div className="hidden lg:block border-l-2 border-amber-400 pl-3.5 py-0.5 text-xs text-blue-100/80 leading-relaxed">
             {pickLang(lang, {
-              th: "เข้าสู่ระบบด้วยบัญชีเจ้าหน้าที่ที่ได้รับสิทธิ์จากผู้ดูแลระบบเท่านั้น ทุกข้อมูลเชื่อมต่อและป้องกันสิทธิ์ระดับฐานข้อมูล",
-              vi: "Đăng nhập bằng tài khoản cán bộ được Quản trị viên cấp quyền. Mọi thao tác đều được đồng bộ và bảo mật theo phân quyền.",
-              en: "Sign in using an authorized staff account provisioned by an Administrator. All records are encrypted and protected by role-based security.",
-              zh: "仅限使用管理员分配的工作人员账号登录。所有操作均受数据库级权限保护与实时同步。",
-              lo: "ເຂົ້າສູ່ລະບົບດ້ວຍບັນຊີເຈົ້າໜ້າທີ່ທີ່ໄດ້ຮັບສິດຈາກຜູ້ດູແລລະບົບເທົ່ານັ້ນ ຂໍ້ມູນທັງໝົດເຊື່ອມຕໍ່ ແລະ ປົກປ້ອງສິດລະດັບຖານຂໍ້ມູນ",
+              th: "นักศึกษาสามารถสมัครบัญชีได้ด้วยตนเองและเชื่อมต่อห้องพักด้วยรหัสนักศึกษา/พาสปอร์ต ทุกข้อมูลป้องกันสิทธิ์ระดับฐานข้อมูล",
+              vi: "Sinh viên có thể tự tạo tài khoản và liên kết phòng bằng mã SV/hộ chiếu. Mọi dữ liệu đều được bảo mật theo phân quyền.",
+              en: "Students can self-register and link their room with their Student ID/Passport. All records are protected by row-level security.",
+              zh: "学生可自主注册账号并使用学号/护照号绑定房间，所有数据均受数据库级权限保护。",
+              lo: "ນັກສຶກສາສາມາດສະໝັກບັນຊີດ້ວຍຕົນເອງ ແລະ ເຊື່ອມຕໍ່ຫ້ອງພັກດ້ວຍລະຫັດນັກສຶກສາ/ພາດສະປອດ ຂໍ້ມູນທັງໝົດປົກປ້ອງສິດລະດັບຖານຂໍ້ມູນ",
             })}
           </div>
         </div>
@@ -361,24 +476,86 @@ export default function LoginPage() {
               {/* Greeting */}
               <div className="text-center space-y-1">
                 <h2 className="text-2xl font-bold tracking-tight text-[#0a3673]">
-                  {pickLang(lang, {
-                    th: "ยินดีต้อนรับกลับมา",
-                    vi: "Chào mừng trở lại",
-                    en: "Welcome Back",
-                    zh: "欢迎回来",
-                    lo: "ຍິນດີຕ້ອນຮັບກັບຄືນ",
-                  })}
+                  {mode === "signin"
+                    ? pickLang(lang, {
+                        th: "ยินดีต้อนรับกลับมา",
+                        vi: "Chào mừng trở lại",
+                        en: "Welcome Back",
+                        zh: "欢迎回来",
+                        lo: "ຍິນດີຕ້ອນຮັບກັບຄືນ",
+                      })
+                    : pickLang(lang, {
+                        th: "สมัครบัญชีนักศึกษา",
+                        vi: "Đăng ký tài khoản sinh viên",
+                        en: "Create Student Account",
+                        zh: "注册学生账号",
+                        lo: "ສະໝັກບັນຊີນັກສຶກສາ",
+                      })}
                 </h2>
                 <p className="text-sm text-slate-500">
-                  {pickLang(lang, {
-                    th: "เข้าสู่ระบบจัดการหอพักนักศึกษา (KTX)",
-                    vi: "Đăng nhập vào Hệ thống Quản lý Ký túc xá",
-                    en: "Sign in to the Dormitory Management System",
-                    zh: "登录学生宿舍综合管理系统",
-                    lo: "ເຂົ້າສູ່ລະບົບຈັດການຫໍພັກນັກສຶກສາ (KTX)",
-                  })}
+                  {mode === "signin"
+                    ? pickLang(lang, {
+                        th: "เข้าสู่ระบบจัดการหอพักนักศึกษา (KTX)",
+                        vi: "Đăng nhập vào Hệ thống Quản lý Ký túc xá",
+                        en: "Sign in to the Dormitory Management System",
+                        zh: "登录学生宿舍综合管理系统",
+                        lo: "ເຂົ້າສູ່ລະບົບຈັດການຫໍພັກນັກສຶກສາ (KTX)",
+                      })
+                    : pickLang(lang, {
+                        th: "สร้างบัญชีส่วนตัวเพื่อดูข้อมูลห้องพัก ค่าไฟ/น้ำ และแจ้งซ่อม",
+                        vi: "Tạo tài khoản riêng để xem thông tin phòng, điện/nước và báo hỏng",
+                        en: "Register to view your room info, utility bills, and maintenance",
+                        zh: "创建个人账号以查看房间信息、水电账单和报修",
+                        lo: "ສ້າງບັນຊີສ່ວນຕົວເພື່ອເບິ່ງຂໍ້ມູນຫ້ອງພັກ ຄ່າໄຟ/ນ້ຳ ແລະ ແຈ້ງສ້ອມ",
+                      })}
                 </p>
               </div>
+
+              {/* Sign In / Register Switch */}
+              <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("signin");
+                    setSignupNotice(null);
+                  }}
+                  className={`rounded-lg py-2 text-xs font-semibold transition-all ${
+                    mode === "signin"
+                      ? "bg-white text-[#0a3673] shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {t.auth.signIn}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("signup");
+                    setSignupNotice(null);
+                  }}
+                  className={`inline-flex items-center justify-center gap-1 rounded-lg py-2 text-xs font-semibold transition-all ${
+                    mode === "signup"
+                      ? "bg-white text-[#0a3673] shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  {pickLang(lang, {
+                    th: "สมัครสมาชิก",
+                    vi: "Đăng ký",
+                    en: "Register",
+                    zh: "注册",
+                    lo: "ສະໝັກສະມາຊິກ",
+                  })}
+                </button>
+              </div>
+
+              {signupNotice && (
+                <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800">
+                  <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span>{signupNotice}</span>
+                </div>
+              )}
 
               {inactiveNotice && (
                 <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
@@ -387,103 +564,243 @@ export default function LoginPage() {
                 </div>
               )}
 
-              {/* Login Form */}
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div>
-                  <label
-                    htmlFor="login-email"
-                    className="block text-xs font-semibold text-slate-700 mb-1.5"
-                  >
-                    {pickLang(lang, {
-                      th: t.auth.email,
-                      vi: "Tài khoản / Email",
-                      en: "Account / Email",
-                      zh: "账号 / 邮箱",
-                      lo: "ບັນຊີ / ອີເມວ",
-                    })}
-                  </label>
-                  <div className="relative">
-                    <Mail className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
-                    <input
-                      id="login-email"
-                      type="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="admin@dormitory.local"
-                      className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:bg-white focus:border-[#0d4b97] focus:outline-none focus:ring-2 focus:ring-[#0d4b97]/15"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="login-password"
-                    className="block text-xs font-semibold text-slate-700 mb-1.5"
-                  >
-                    {t.auth.password}
-                  </label>
-                  <div className="relative">
-                    <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
-                    <input
-                      id="login-password"
-                      type={showPassword ? "text" : "password"}
-                      required
-                      minLength={6}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder={pickLang(lang, {
-                        th: "กรอกรหัสผ่าน",
-                        vi: "Nhập mật khẩu",
-                        en: "Enter password",
-                        zh: "请输入密码",
-                        lo: "ປ້ອນລະຫັດຜ່ານ",
+              {mode === "signin" ? (
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  <div>
+                    <label
+                      htmlFor="login-email"
+                      className="block text-xs font-semibold text-slate-700 mb-1.5"
+                    >
+                      {pickLang(lang, {
+                        th: t.auth.email,
+                        vi: "Tài khoản / Email",
+                        en: "Account / Email",
+                        zh: "账号 / 邮箱",
+                        lo: "ບັນຊີ / ອີເມວ",
                       })}
-                      className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:bg-white focus:border-[#0d4b97] focus:outline-none focus:ring-2 focus:ring-[#0d4b97]/15"
-                    />
+                    </label>
+                    <div className="relative">
+                      <Mail className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+                      <input
+                        id="login-email"
+                        type="email"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="example@email.com"
+                        className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:bg-white focus:border-[#0d4b97] focus:outline-none focus:ring-2 focus:ring-[#0d4b97]/15"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="login-password"
+                      className="block text-xs font-semibold text-slate-700 mb-1.5"
+                    >
+                      {t.auth.password}
+                    </label>
+                    <div className="relative">
+                      <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+                      <input
+                        id="login-password"
+                        type={showPassword ? "text" : "password"}
+                        required
+                        minLength={6}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder={pickLang(lang, {
+                          th: "กรอกรหัสผ่าน",
+                          vi: "Nhập mật khẩu",
+                          en: "Enter password",
+                          zh: "请输入密码",
+                          lo: "ປ້ອນລະຫັດຜ່ານ",
+                        })}
+                        className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:bg-white focus:border-[#0d4b97] focus:outline-none focus:ring-2 focus:ring-[#0d4b97]/15"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        aria-label={showPassword ? "Hide password" : "Show password"}
+                        className="absolute right-3 top-3 text-slate-400 hover:text-slate-600 transition-colors"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end">
                     <button
                       type="button"
-                      onClick={() => setShowPassword((v) => !v)}
-                      aria-label={showPassword ? "Hide password" : "Show password"}
-                      className="absolute right-3 top-3 text-slate-400 hover:text-slate-600 transition-colors"
+                      onClick={handleForgotInfo}
+                      className="text-xs font-semibold text-[#0d4b97] hover:text-[#083066] hover:underline"
                     >
-                      {showPassword ? (
-                        <EyeOff className="h-4 w-4" />
-                      ) : (
-                        <Eye className="h-4 w-4" />
-                      )}
+                      {pickLang(lang, {
+                        th: "ลืมรหัสผ่าน?",
+                        vi: "Quên mật khẩu?",
+                        en: "Forgot password?",
+                        zh: "忘记密码？",
+                        lo: "ລືມລະຫັດຜ່ານ?",
+                      })}
                     </button>
                   </div>
-                </div>
 
-                <div className="flex justify-end">
                   <button
-                    type="button"
-                    onClick={handleForgotInfo}
-                    className="text-xs font-semibold text-[#0d4b97] hover:text-[#083066] hover:underline"
+                    type="submit"
+                    disabled={submitting}
+                    className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0d509e] text-sm font-semibold text-white shadow-md shadow-[#0d509e]/25 hover:bg-[#0a4182] active:scale-[0.99] disabled:opacity-50 transition-all"
                   >
-                    {pickLang(lang, {
-                      th: "ลืมรหัสผ่าน?",
-                      vi: "Quên mật khẩu?",
-                      en: "Forgot password?",
-                      zh: "忘记密码？",
-                      lo: "ລືມລະຫັດຜ່ານ?",
-                    })}
+                    {submitting ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : null}
+                    <span>{t.auth.signIn}</span>
+                    {!submitting && <ArrowRight className="h-4 w-4" />}
                   </button>
-                </div>
+                </form>
+              ) : (
+                <form onSubmit={handleSignUp} className="space-y-3.5">
+                  <div>
+                    <label
+                      htmlFor="signup-name"
+                      className="block text-xs font-semibold text-slate-700 mb-1"
+                    >
+                      {t.auth.fullName} *
+                    </label>
+                    <div className="relative">
+                      <User className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+                      <input
+                        id="signup-name"
+                        type="text"
+                        required
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder={pickLang(lang, {
+                          th: "ชื่อ-นามสกุลนักศึกษา",
+                          vi: "Họ và tên sinh viên",
+                          en: "Full name",
+                          zh: "学生姓名",
+                          lo: "ຊື່ ແລະ ນາມສະກຸນນັກສຶກສາ",
+                        })}
+                        className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:bg-white focus:border-[#0d4b97] focus:outline-none focus:ring-2 focus:ring-[#0d4b97]/15"
+                      />
+                    </div>
+                  </div>
 
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0d509e] text-sm font-semibold text-white shadow-md shadow-[#0d509e]/25 hover:bg-[#0a4182] active:scale-[0.99] disabled:opacity-50 transition-all"
-                >
-                  {submitting ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : null}
-                  <span>{t.auth.signIn}</span>
-                  {!submitting && <ArrowRight className="h-4 w-4" />}
-                </button>
-              </form>
+                  <div>
+                    <label
+                      htmlFor="signup-code"
+                      className="block text-xs font-semibold text-slate-700 mb-1"
+                    >
+                      {pickLang(lang, {
+                        th: "รหัสนักศึกษา / เลขพาสปอร์ต (เพื่อเชื่อมห้องอัตโนมัติ)",
+                        vi: "Mã SV / Số hộ chiếu (tự động liên kết phòng)",
+                        en: "Student ID / Passport (auto-link room)",
+                        zh: "学号 / 护照号（自动绑定房间）",
+                        lo: "ລະຫັດນັກສຶກສາ / ເລກພາດສະປອດ (ເຊື່ອມຫ້ອງອັດຕະໂນມັດ)",
+                      })}
+                    </label>
+                    <input
+                      id="signup-code"
+                      type="text"
+                      value={studentCode}
+                      onChange={(e) => setStudentCode(e.target.value)}
+                      placeholder="PA0600320 / 3120224192"
+                      className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 text-sm font-mono uppercase text-slate-900 placeholder:text-slate-400 transition-colors focus:bg-white focus:border-[#0d4b97] focus:outline-none focus:ring-2 focus:ring-[#0d4b97]/15"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="signup-email"
+                      className="block text-xs font-semibold text-slate-700 mb-1"
+                    >
+                      {t.auth.email} *
+                    </label>
+                    <div className="relative">
+                      <Mail className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+                      <input
+                        id="signup-email"
+                        type="email"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="example@email.com"
+                        className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:bg-white focus:border-[#0d4b97] focus:outline-none focus:ring-2 focus:ring-[#0d4b97]/15"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        htmlFor="signup-password"
+                        className="block text-xs font-semibold text-slate-700 mb-1"
+                      >
+                        {t.auth.password} *
+                      </label>
+                      <input
+                        id="signup-password"
+                        type={showPassword ? "text" : "password"}
+                        required
+                        minLength={6}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="≥ 6"
+                        className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:bg-white focus:border-[#0d4b97] focus:outline-none focus:ring-2 focus:ring-[#0d4b97]/15"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="signup-confirm"
+                        className="block text-xs font-semibold text-slate-700 mb-1"
+                      >
+                        {pickLang(lang, {
+                          th: "ยืนยันรหัสผ่าน *",
+                          vi: "Xác nhận mật khẩu *",
+                          en: "Confirm Password *",
+                          zh: "确认密码 *",
+                          lo: "ຢືນຢັນລະຫັດຜ່ານ *",
+                        })}
+                      </label>
+                      <input
+                        id="signup-confirm"
+                        type={showPassword ? "text" : "password"}
+                        required
+                        minLength={6}
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="≥ 6"
+                        className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:bg-white focus:border-[#0d4b97] focus:outline-none focus:ring-2 focus:ring-[#0d4b97]/15"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0d509e] text-sm font-semibold text-white shadow-md shadow-[#0d509e]/25 hover:bg-[#0a4182] active:scale-[0.99] disabled:opacity-50 transition-all"
+                  >
+                    {submitting ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <UserPlus className="h-4 w-4" />
+                    )}
+                    <span>
+                      {pickLang(lang, {
+                        th: "สร้างบัญชีนักศึกษา",
+                        vi: "Tạo tài khoản sinh viên",
+                        en: "Create Student Account",
+                        zh: "创建学生账号",
+                        lo: "ສ້າງບັນຊີນັກສຶກສາ",
+                      })}
+                    </span>
+                  </button>
+                </form>
+              )}
 
               {/* 5-Language Switcher */}
               <div className="pt-2 flex flex-col items-center gap-2.5">
@@ -492,11 +809,11 @@ export default function LoginPage() {
                   <ShieldCheck className="h-3 w-3 text-[#0d4b97]" />
                   <span>
                     {pickLang(lang, {
-                      th: "เข้าใช้งานเฉพาะบัญชีที่ Admin กำหนดเท่านั้น",
-                      vi: "Tài khoản do Quản trị viên cấp",
-                      en: "Authorized Admin-provisioned accounts only",
-                      zh: "仅限管理员分配的授权账号登录",
-                      lo: "ເຂົ້າໃຊ້ງານສະເພາະບັນຊີທີ່ Admin ກຳນົດເທົ່ານັ້ນ",
+                      th: "นักศึกษาสมัครใช้งานได้เอง • ข้อมูลแยกสิทธิ์ระดับห้องพัก",
+                      vi: "Sinh viên tự đăng ký • Dữ liệu phân quyền theo phòng",
+                      en: "Student self-signup • Room-scoped data security",
+                      zh: "学生自助注册 • 房间级数据权限隔离",
+                      lo: "ນັກສຶກສາສະໝັກໃຊ້ງານໄດ້ເອງ • ຂໍ້ມູນແຍກສິດລະດັບຫ້ອງພັກ",
                     })}
                   </span>
                 </p>

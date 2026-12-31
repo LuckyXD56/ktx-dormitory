@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { BedDouble, Check, Copy, Download, KeyRound, Plus, Search, ShieldCheck, Trash2, UserCog, Users } from "lucide-react";
+import { BedDouble, KeyRound, Plus, Search, ShieldCheck, Trash2, UserCog, Users } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,12 +44,6 @@ export default function UsersPage() {
   const [deleting, setDeleting] = useState(false);
 
   const [tab, setTab] = useState<"staff" | "rooms">("staff");
-  const [generatingRooms, setGeneratingRooms] = useState(false);
-  const [createdCredentials, setCreatedCredentials] = useState<
-    { building: string; room_number: string; email: string; password: string }[]
-  >([]);
-  const [credsOpen, setCredsOpen] = useState(false);
-  const [copiedCreds, setCopiedCreds] = useState(false);
 
   const [resetTarget, setResetTarget] = useState<Profile | null>(null);
   const [resetPasswordVal, setResetPasswordVal] = useState("");
@@ -207,40 +201,12 @@ export default function UsersPage() {
     }
   };
 
-  const handleGenerateRoomAccounts = async () => {
-    setGeneratingRooms(true);
-    try {
-      const res = await fetch("/api/room-accounts", { method: "POST" });
-      const json = await res.json();
-      if (!res.ok) {
-        if (json.error === "SERVICE_ROLE_MISSING") {
-          showToast(t.users.createInfo, "info");
-        } else {
-          showToast(json.error || t.common.errorGeneric, "error");
-        }
-        return;
-      }
-      const list = json.created ?? [];
-      if (list.length === 0) {
-        showToast(t.common.successSave, "success");
-      } else {
-        setCreatedCredentials(list);
-        setCredsOpen(true);
-        setTab("rooms");
-      }
-      await loadUsers();
-      emitDormSync("profiles");
-    } finally {
-      setGeneratingRooms(false);
-    }
-  };
-
   const handleResetRoomPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!resetTarget || resetPasswordVal.length < 6) return;
     setResettingPwd(true);
     try {
-      const res = await fetch("/api/room-accounts", {
+      const res = await fetch("/api/users", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -250,7 +216,11 @@ export default function UsersPage() {
       });
       const json = await res.json();
       if (!res.ok) {
-        showToast(json.error || t.common.errorGeneric, "error");
+        if (json.error === "SERVICE_ROLE_MISSING") {
+          showToast(t.users.createInfo, "info");
+        } else {
+          showToast(json.error || t.common.errorGeneric, "error");
+        }
         return;
       }
       showToast(t.profile.passwordUpdated, "success");
@@ -261,18 +231,6 @@ export default function UsersPage() {
     }
   };
 
-  const handleCopyCredentials = async () => {
-    const csv = [
-      "Building\tRoom\tEmail\tPassword",
-      ...createdCredentials.map(
-        (c) => `${c.building}\t${c.room_number}\t${c.email}\t${c.password}`
-      ),
-    ].join("\n");
-    await navigator.clipboard.writeText(csv);
-    setCopiedCreds(true);
-    window.setTimeout(() => setCopiedCreds(false), 2000);
-  };
-
   return (
     <AppShell>
       <div className="space-y-6">
@@ -281,23 +239,10 @@ export default function UsersPage() {
           subtitle={t.users.subtitle}
           actions={
             isAdminOrAbove ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={generatingRooms}
-                  onClick={handleGenerateRoomAccounts}
-                >
-                  <BedDouble className="h-4 w-4" />
-                  {generatingRooms
-                    ? t.common.loading
-                    : t.studentPortal.generateRoomAccounts}
-                </Button>
-                <Button type="button" onClick={() => setAddOpen(true)}>
-                  <Plus className="h-4 w-4" />
-                  {t.users.addUser}
-                </Button>
-              </div>
+              <Button type="button" onClick={() => setAddOpen(true)}>
+                <Plus className="h-4 w-4" />
+                {t.users.addUser}
+              </Button>
             ) : undefined
           }
         />
@@ -643,68 +588,6 @@ export default function UsersPage() {
             </Button>
           </div>
         </form>
-      </Modal>
-
-      <Modal
-        open={credsOpen}
-        onClose={() => setCredsOpen(false)}
-        title={t.studentPortal.credentialsModalTitle}
-        subtitle={t.studentPortal.credentialsModalSubtitle}
-        maxWidth="lg"
-      >
-        <div className="space-y-3">
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={handleCopyCredentials}>
-              {copiedCreds ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              {copiedCreds ? t.common.successSave : "Copy"}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                const csv = [
-                  "Building,Room,Email,Password",
-                  ...createdCredentials.map(
-                    (c) => `"${c.building}","${c.room_number}","${c.email}","${c.password}"`
-                  ),
-                ].join("\n");
-                const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = "ktx-room-accounts.csv";
-                a.click();
-                URL.revokeObjectURL(url);
-              }}
-            >
-              <Download className="h-3.5 w-3.5" />
-              CSV
-            </Button>
-          </div>
-          <div className="max-h-80 overflow-y-auto rounded-xl border border-slate-200">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 font-semibold text-slate-600 border-b border-slate-200">
-                <tr>
-                  <th className="px-3 py-2">{t.common.building}</th>
-                  <th className="px-3 py-2">{t.common.room}</th>
-                  <th className="px-3 py-2">{t.auth.email}</th>
-                  <th className="px-3 py-2">{t.auth.password}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {createdCredentials.map((c) => (
-                  <tr key={c.email}>
-                    <td className="px-3 py-2">{c.building}</td>
-                    <td className="px-3 py-2 font-medium">{c.room_number}</td>
-                    <td className="px-3 py-2 font-mono">{c.email}</td>
-                    <td className="px-3 py-2 font-mono font-bold text-navy-700">{c.password}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
       </Modal>
 
       <ConfirmDialog
