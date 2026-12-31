@@ -187,6 +187,16 @@ export function NotificationChannelsCard() {
         <Badge variant="navy">Admin</Badge>
       </div>
 
+      <p className="text-xs text-slate-600 rounded-xl border border-blue-100 bg-blue-50/70 px-3.5 py-2.5">
+        {label(
+          "ช่องทางที่เปิดใช้และติ๊ก \"ประกาศข่าวสาร\" จะถูกส่งอัตโนมัติทันทีเมื่อ Admin โพสต์ประกาศใหม่ (พร้อม Web Push ไปยังมือถือ/คอมที่กด \"รับแจ้งเตือนประกาศ\")",
+          "Các kênh đã bật và chọn \"Thông báo\" sẽ tự động gửi khi Admin đăng tin mới (kèm Web Push tới thiết bị đã bật thông báo).",
+          "Enabled channels with Announcements checked auto-dispatch whenever an Admin posts a new announcement (along with Web Push to subscribed devices).",
+          "已启用并勾选“公告”的渠道会在管理员发布新公告时自动发送（同时向已订阅设备推送 Web Push）。",
+          "ຊ່ອງທາງທີ່ເປີດໃຊ້ ແລະ ຕິກ \"ປະກາດຂ່າວສານ\" ຈະສົ່ງອັດຕະໂນມັດທັນທີເມື່ອ Admin ໂພສປະກາດໃໝ່ (ພ້ອມ Web Push ໄປຫາມືຖື/ຄອມ)"
+        )}
+      </p>
+
       {missingTable && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 flex items-start gap-2.5 text-xs text-amber-900">
           <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />

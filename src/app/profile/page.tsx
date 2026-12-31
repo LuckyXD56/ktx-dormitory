@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { PushNotificationToggle } from "@/components/pwa/PushNotificationToggle";
 import { Select } from "@/components/ui/select";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/providers/ToastProvider";
@@ -327,9 +328,12 @@ export default function ProfilePage() {
           icon={<User className="h-5 w-5" />}
           badge={
             profile && (
-              <Badge variant={profile.is_active ? "emerald" : "rose"}>
-                {profile.is_active ? t.users.active : t.users.inactive}
-              </Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant={profile.is_active ? "emerald" : "rose"}>
+                  {profile.is_active ? t.users.active : t.users.inactive}
+                </Badge>
+                <PushNotificationToggle compact />
+              </div>
             )
           }
         />

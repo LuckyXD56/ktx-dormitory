@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Edit2, Megaphone, Pin, Plus, Trash2 } from "lucide-react";
+import { Edit2, Megaphone, Pin, Plus, Send, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { PushNotificationToggle } from "@/components/pwa/PushNotificationToggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -12,7 +13,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { CardGridSkeleton } from "@/components/ui/TableSkeleton";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/providers/ToastProvider";
-import { useI18n } from "@/lib/i18n";
+import { useI18n, pickLang } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
 import { listAnnouncements, listBuildings, listRooms } from "@/services";
 import {
@@ -67,6 +68,72 @@ export default function AnnouncementsPage() {
 
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [broadcastingId, setBroadcastingId] = useState<string | null>(null);
+  const [sendPushOnCreate, setSendPushOnCreate] = useState(true);
+
+  const broadcastAnnouncement = async (input: {
+    announcementId?: string;
+    title: string;
+    content: string;
+    targetScope: AnnouncementScope;
+    targetBuildingId: string | null;
+    targetRoomId: string | null;
+  }) => {
+    const scopeLabel =
+      input.targetScope === "all"
+        ? t.announcements.scopeAll
+        : input.targetScope === "building"
+          ? `${t.announcements.scopeBuilding}: ${buildings.find((b) => b.id === input.targetBuildingId)?.name ?? ""}`
+          : `${t.announcements.scopeRoom}: ${rooms.find((r) => r.id === input.targetRoomId)?.room_number ?? ""}`;
+
+    const res = await fetch("/api/notifications/broadcast", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        announcementId: input.announcementId,
+        title: input.title,
+        content: input.content,
+        targetScope: input.targetScope,
+        targetBuildingId: input.targetBuildingId,
+        targetRoomId: input.targetRoomId,
+        scopeLabel,
+      }),
+    });
+    const json = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      error?: string;
+      push?: { configured: boolean; sent: number; targeted: number };
+      channels?: { channel: string; ok: boolean; skipped?: boolean }[];
+    };
+    if (!res.ok) {
+      throw new Error(json.error || "Broadcast failed");
+    }
+    const okChannels = (json.channels ?? []).filter((c) => c.ok).length;
+    const sentPush = json.push?.sent ?? 0;
+    if (sentPush > 0 || okChannels > 0) {
+      showToast(
+        pickLang(lang, {
+          th: `ส่งแจ้งเตือนแล้ว: Push ${sentPush} อุปกรณ์ · ช่องทางภายนอก ${okChannels} ช่องทาง`,
+          vi: `Đã gửi thông báo: Push ${sentPush} thiết bị · Kênh ngoài ${okChannels}`,
+          en: `Alert dispatched: ${sentPush} push device(s) · ${okChannels} external channel(s)`,
+          zh: `已发送通知：Push ${sentPush} 台设备 · 外部渠道 ${okChannels} 个`,
+          lo: `ສົ່ງແຈ້ງເຕືອນແລ້ວ: Push ${sentPush} ອຸປະກອນ · ຊ່ອງທາງພາຍນອກ ${okChannels} ຊ່ອງທາງ`,
+        }),
+        "success"
+      );
+    } else if (json.push && !json.push.configured && (json.channels ?? []).length === 0) {
+      showToast(
+        pickLang(lang, {
+          th: "บันทึกประกาศแล้ว (แจ้งเตือนในกระดิ่งเว็บเรียบร้อย)",
+          vi: "Đã đăng thông báo (đã hiện trên chuông thông báo trong ứng dụng)",
+          en: "Announcement posted (in-app bell updated)",
+          zh: "公告已发布（站内铃铛通知已更新）",
+          lo: "ບັນທຶກປະກາດແລ້ວ (ແຈ້ງເຕືອນໃນກະດິ່ງເວັບຮຽບຮ້ອຍ)",
+        }),
+        "info"
+      );
+    }
+  };
 
   const loadData = useCallback(async (force = false) => {
     const supabase = createClient();
@@ -142,6 +209,7 @@ export default function AnnouncementsPage() {
     setABuildingId(buildings[0]?.id ?? "");
     setARoomId(rooms[0]?.id ?? "");
     setAPinned(false);
+    setSendPushOnCreate(true);
     setModalOpen(true);
   };
 
@@ -174,12 +242,18 @@ export default function AnnouncementsPage() {
         is_pinned: aPinned,
         created_by: user.id,
       };
-      const { error } = editing
+      const { data: savedRow, error } = editing
         ? await supabase
             .from("announcements")
             .update(payload)
             .eq("id", editing.id)
-        : await supabase.from("announcements").insert(payload);
+            .select("id")
+            .maybeSingle()
+        : await supabase
+            .from("announcements")
+            .insert(payload)
+            .select("id")
+            .maybeSingle();
 
       if (error) {
         showToast(error.message, "error");
@@ -188,6 +262,17 @@ export default function AnnouncementsPage() {
       showToast(t.common.successSave, "success");
       setModalOpen(false);
       await refreshAnnouncements();
+
+      if (!editing && sendPushOnCreate) {
+        broadcastAnnouncement({
+          announcementId: savedRow?.id,
+          title: payload.title,
+          content: payload.content,
+          targetScope: payload.target_scope,
+          targetBuildingId: payload.target_building_id,
+          targetRoomId: payload.target_room_id,
+        }).catch(() => {});
+      }
     } finally {
       setSaving(false);
     }
@@ -226,12 +311,15 @@ export default function AnnouncementsPage() {
           title={t.announcements.title}
           subtitle={t.announcements.subtitle}
           actions={
-            isAdminOrAbove ? (
-              <Button type="button" onClick={openAdd}>
-                <Plus className="h-4 w-4" />
-                {t.announcements.addAnnouncement}
-              </Button>
-            ) : undefined
+            <div className="flex flex-wrap items-center gap-2">
+              <PushNotificationToggle compact />
+              {isAdminOrAbove && (
+                <Button type="button" onClick={openAdd}>
+                  <Plus className="h-4 w-4" />
+                  {t.announcements.addAnnouncement}
+                </Button>
+              )}
+            </div>
           }
         />
 
@@ -324,6 +412,40 @@ export default function AnnouncementsPage() {
 
                   {isAdminOrAbove && (
                     <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        disabled={broadcastingId === a.id}
+                        title={pickLang(lang, {
+                          th: "ส่งแจ้งเตือนอีกครั้ง (Push + Telegram/LINE/Email)",
+                          vi: "Gửi lại thông báo (Push + Telegram/LINE/Email)",
+                          en: "Resend notification (Push + Telegram/LINE/Email)",
+                          zh: "重新推送通知（Push + Telegram/LINE/Email）",
+                          lo: "ສົ່ງແຈ້ງເຕືອນອີກຄັ້ງ (Push + Telegram/LINE/Email)",
+                        })}
+                        onClick={async () => {
+                          setBroadcastingId(a.id);
+                          try {
+                            await broadcastAnnouncement({
+                              announcementId: a.id,
+                              title: a.title,
+                              content: a.content,
+                              targetScope: a.target_scope,
+                              targetBuildingId: a.target_building_id,
+                              targetRoomId: a.target_room_id,
+                            });
+                          } catch (err) {
+                            showToast(
+                              err instanceof Error ? err.message : t.common.errorGeneric,
+                              "error"
+                            );
+                          } finally {
+                            setBroadcastingId(null);
+                          }
+                        }}
+                        className="rounded-lg p-2 text-slate-500 hover:bg-blue-50 hover:text-[#0d4b97] disabled:opacity-50"
+                      >
+                        <Send className="h-4 w-4" />
+                      </button>
                       <button
                         type="button"
                         onClick={() => openEdit(a)}
@@ -462,15 +584,34 @@ export default function AnnouncementsPage() {
             />
           </div>
 
-          <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={aPinned}
-              onChange={(e) => setAPinned(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 text-navy-600"
-            />
-            {t.announcements.pinTop}
-          </label>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+            <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={aPinned}
+                onChange={(e) => setAPinned(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-navy-600"
+              />
+              {t.announcements.pinTop}
+            </label>
+            {!editing && (
+              <label className="inline-flex items-center gap-2 text-sm font-medium text-[#0d4b97] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={sendPushOnCreate}
+                  onChange={(e) => setSendPushOnCreate(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-navy-600"
+                />
+                {pickLang(lang, {
+                  th: "ส่งแจ้งเตือนทันที (Push + LINE / Telegram / Email)",
+                  vi: "Gửi thông báo ngay (Push + LINE / Telegram / Email)",
+                  en: "Send alert now (Push + LINE / Telegram / Email)",
+                  zh: "立即推送通知（Push + LINE / Telegram / Email）",
+                  lo: "ສົ່ງແຈ້ງເຕືອນທັນທີ (Push + LINE / Telegram / Email)",
+                })}
+              </label>
+            )}
+          </div>
 
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
             <button

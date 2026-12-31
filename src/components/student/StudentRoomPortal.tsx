@@ -19,6 +19,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { InstallAppButton } from "@/components/pwa/InstallAppButton";
+import { PushNotificationToggle } from "@/components/pwa/PushNotificationToggle";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UserAvatar } from "@/components/ui/UserAvatar";
@@ -291,7 +292,12 @@ export function StudentRoomPortal() {
             {t.studentPortal.readOnlyBadge}
           </Badge>
         }
-        actions={<InstallAppButton compact />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <PushNotificationToggle compact />
+            <InstallAppButton compact />
+          </div>
+        }
       />
 
       {/* Room Summary Card */}
