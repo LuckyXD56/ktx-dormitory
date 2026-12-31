@@ -44,27 +44,94 @@ interface Props {
   onImported: (count: number) => void;
 }
 
-/** Normalize Excel serial date or string date → "YYYY-MM-DD" */
-function normalizeDate(
-  raw: unknown,
-  parseDateCode: (serial: number) => { y: number; m: number; d: number } | null
-): string {
+/** Normalize Date, Excel serial date, or string date → "YYYY-MM-DD" */
+function normalizeDate(raw: unknown): string {
   if (!raw) return getTodayYYYYMMDD();
-  if (typeof raw === "number") {
-    const d = parseDateCode(raw);
-    if (d) {
-      const mm = String(d.m).padStart(2, "0");
-      const dd = String(d.d).padStart(2, "0");
-      return `${d.y}-${mm}-${dd}`;
+  if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
+    const y = raw.getFullYear();
+    const m = String(raw.getMonth() + 1).padStart(2, "0");
+    const d = String(raw.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    // Excel serial date (epoch 1899-12-30)
+    const utcMs = Math.round((raw - 25569) * 86400 * 1000);
+    const d = new Date(utcMs);
+    if (!Number.isNaN(d.getTime())) {
+      const yy = d.getUTCFullYear();
+      const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+      const dd = String(d.getUTCDate()).padStart(2, "0");
+      return `${yy}-${mm}-${dd}`;
     }
   }
   const s = String(raw).trim();
-  // dd/mm/yyyy
-  const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  // dd/mm/yyyy or dd-mm-yyyy
+  const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
   if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
   // yyyy-mm-dd already
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
   return getTodayYYYYMMDD();
+}
+
+/** Minimal RFC-4180 CSV parser (handles quotes, commas, CRLF/LF, UTF-8 BOM) */
+function parseCsvMatrix(text: string): string[][] {
+  const clean = text.replace(/^\uFEFF/, "");
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (clean[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(field);
+      field = "";
+    } else if (ch === "\r" || ch === "\n") {
+      if (ch === "\r" && clean[i + 1] === "\n") i++;
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = "";
+    } else {
+      field += ch;
+    }
+  }
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+  return rows;
+}
+
+function matrixToObjects(matrix: unknown[][]): Record<string, unknown>[] {
+  if (matrix.length < 2) return [];
+  const headers = matrix[0].map((h) => String(h ?? "").trim());
+  const out: Record<string, unknown>[] = [];
+  for (let r = 1; r < matrix.length; r++) {
+    const line = matrix[r];
+    if (!line || line.every((cell) => cell === null || cell === undefined || String(cell).trim() === "")) {
+      continue;
+    }
+    const obj: Record<string, unknown> = {};
+    headers.forEach((h, c) => {
+      if (h) obj[h] = line[c] ?? "";
+    });
+    out.push(obj);
+  }
+  return out;
 }
 
 function normalizeGender(raw: unknown): MemberGender {
@@ -74,12 +141,11 @@ function normalizeGender(raw: unknown): MemberGender {
   return "other";
 }
 
-/** Map row data from XLSX sheet row (column-name agnostic) */
+/** Map row data from spreadsheet row (column-name agnostic) */
 function parseRow(
   raw: Record<string, unknown>,
   idx: number,
-  rooms: (Room & { building?: Building | null })[],
-  parseDateCode: (serial: number) => { y: number; m: number; d: number } | null
+  rooms: (Room & { building?: Building | null })[]
 ): ImportRow {
   // Try multiple column name variants
   const get = (...keys: string[]): string =>
@@ -95,12 +161,10 @@ function parseRow(
   const student_code = get("Số hộ chiếu", "student_code", "ໜັງສືຜ່ານແດນ", "Passport", "Mã SV");
   const phone = get("phone", "Phone", "โทร", "SĐT") || "";
   const check_in_date = normalizeDate(
-    raw["Ngày đến"] ?? raw["check_in_date"] ?? raw["ວັນທີມາ"] ?? raw["Ngày vào"],
-    parseDateCode
+    raw["Ngày đến"] ?? raw["check_in_date"] ?? raw["ວັນທີມາ"] ?? raw["Ngày vào"]
   );
   const expected_checkout = normalizeDate(
-    raw["Ngày đi"] ?? raw["Ngày đi dự kiến"] ?? raw["ວັນທີກັບ"] ?? "",
-    parseDateCode
+    raw["Ngày đi"] ?? raw["Ngày đi dự kiến"] ?? raw["ວັນທີກັບ"] ?? ""
   );
   const notes_raw = get("Ghi chú", "notes", "ໝາຍເຫດ", "Tình trạng", "ສະຖານະ");
   const notes = notes_raw;
@@ -165,30 +229,52 @@ export function ImportExcelModal({ open, onClose, rooms, onImported }: Props) {
     pickLang(lang, { th, vi, en, zh: en, lo: th });
 
   const processFile = useCallback(
-    (file: File) => {
+    async (file: File) => {
       setFileName(file.name);
-      const reader = new FileReader();
-      reader.onload = async (ev) => {
-        try {
-          const XLSX = await import("xlsx");
-          const wb = XLSX.read(ev.target?.result, { type: "binary", cellDates: false });
-          const ws = wb.Sheets[wb.SheetNames[0]];
-          const json = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, {
-            defval: "",
-            raw: true,
-          });
-          const parsed = json
-            .map((r, i) => parseRow(r, i + 1, rooms, (serial) => XLSX.SSF.parse_date_code(serial)))
-            .filter((r) => r.full_name); // skip blank rows
-          setRows(parsed);
-          setPhase("preview");
-        } catch {
-          setErrors(["ไม่สามารถอ่านไฟล์ได้ กรุณาใช้ไฟล์ .xlsx หรือ .csv"]);
+      setErrors([]);
+      const lowerName = file.name.toLowerCase();
+
+      if (lowerName.endsWith(".xls")) {
+        setErrors([
+          pickLang(lang, {
+            th: "ไม่รองรับไฟล์ .xls รุ่นเก่า กรุณาบันทึกเป็น .xlsx หรือ .csv แล้วอัปโหลดใหม่",
+            vi: "Không hỗ trợ file .xls cũ. Vui lòng lưu lại dưới dạng .xlsx hoặc .csv.",
+            en: "Legacy .xls files are not supported. Please re-save as .xlsx or .csv.",
+            zh: "不支持旧版 .xls 文件，请另存为 .xlsx 或 .csv 后再上传。",
+            lo: "ບໍ່ຮອງຮັບໄຟລ໌ .xls ລຸ້ນເກົ່າ ກະລຸນາບັນທຶກເປັນ .xlsx ຫຼື .csv ແລ້ວອັບໂຫຼດໃໝ່",
+          }),
+        ]);
+        return;
+      }
+
+      try {
+        let matrix: unknown[][] = [];
+        if (lowerName.endsWith(".csv")) {
+          const text = await file.text();
+          matrix = parseCsvMatrix(text);
+        } else {
+          const { readSheet } = await import("read-excel-file/browser");
+          matrix = await readSheet(file);
         }
-      };
-      reader.readAsBinaryString(file);
+        const json = matrixToObjects(matrix);
+        const parsed = json
+          .map((r, i) => parseRow(r, i + 1, rooms))
+          .filter((r) => r.full_name); // skip blank rows
+        setRows(parsed);
+        setPhase("preview");
+      } catch {
+        setErrors([
+          pickLang(lang, {
+            th: "ไม่สามารถอ่านไฟล์ได้ กรุณาใช้ไฟล์ .xlsx หรือ .csv",
+            vi: "Không thể đọc file. Vui lòng sử dụng file .xlsx hoặc .csv.",
+            en: "Unable to read file. Please use a valid .xlsx or .csv file.",
+            zh: "无法读取文件，请使用有效的 .xlsx 或 .csv 文件。",
+            lo: "ບໍ່ສາມາດອ່ານໄຟລ໌ໄດ້ ກະລຸນາໃຊ້ໄຟລ໌ .xlsx ຫຼື .csv",
+          }),
+        ]);
+      }
     },
-    [rooms]
+    [rooms, lang]
   );
 
   const handleDrop = useCallback(
@@ -276,14 +362,41 @@ export function ImportExcelModal({ open, onClose, rooms, onImported }: Props) {
             <button
               type="button"
               onClick={async () => {
-                const XLSX = await import("xlsx");
-                const ws = XLSX.utils.aoa_to_sheet([
-                  ["Họ và tên", "Giới tính", "Quốc tịch", "Tỉnh / แขวง", "Số hộ chiếu", "Nhà", "Phòng", "Ngày đến", "Ngày đi", "Ghi chú"],
-                  ["NGUYEN VAN A", "Nam", "Lào", "Vientiane", "PA0000001", "1", "101", "2026-10-20", "2027-10-20", ""],
-                ]);
-                const wb = XLSX.utils.book_new();
-                XLSX.utils.book_append_sheet(wb, ws, "Template");
-                XLSX.writeFile(wb, "ktx_import_template.xlsx");
+                const { default: writeXlsxFile } = await import("write-excel-file/browser");
+                const headers = [
+                  "Họ và tên",
+                  "Giới tính",
+                  "Quốc tịch",
+                  "Tỉnh / แขวง",
+                  "Số hộ chiếu",
+                  "Nhà",
+                  "Phòng",
+                  "Ngày đến",
+                  "Ngày đi",
+                  "Ghi chú",
+                ].map((title) => ({
+                  value: title,
+                  type: String,
+                  fontWeight: "bold" as const,
+                  backgroundColor: "#0d4b97",
+                  textColor: "#ffffff",
+                }));
+                const sample = [
+                  "NGUYEN VAN A",
+                  "Nam",
+                  "Lào",
+                  "Vientiane",
+                  "PA0000001",
+                  "1",
+                  "101",
+                  "2026-10-20",
+                  "2027-10-20",
+                  "",
+                ].map((val) => ({ value: val, type: String }));
+                await writeXlsxFile([headers, sample], {
+                  sheet: "Template",
+                  columns: headers.map(() => ({ width: 18 })),
+                }).toFile("ktx_import_template.xlsx");
               }}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0d4b97] hover:underline"
             >
@@ -307,10 +420,17 @@ export function ImportExcelModal({ open, onClose, rooms, onImported }: Props) {
                 <p className="font-semibold text-slate-700 text-sm">
                   {label("ลากไฟล์มาวาง หรือคลิกเพื่อเลือก", "Kéo thả file hoặc nhấp để chọn", "Drag & drop or click to select")}
                 </p>
-                <p className="text-xs text-slate-400 mt-1">.xlsx, .xls, .csv</p>
+                <p className="text-xs text-slate-400 mt-1">.xlsx, .csv</p>
               </div>
             </div>
-            <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleFileChange} />
+            <input ref={fileRef} type="file" accept=".xlsx,.csv" className="hidden" onChange={handleFileChange} />
+            {errors.length > 0 && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
+                {errors.map((e, i) => (
+                  <p key={i}>{e}</p>
+                ))}
+              </div>
+            )}
           </>
         )}
 

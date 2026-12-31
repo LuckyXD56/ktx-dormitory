@@ -230,11 +230,35 @@ export default function ReportsPage() {
   );
 
   const handleExportExcel = async () => {
-    const XLSX = await import("xlsx");
-    const ws = XLSX.utils.json_to_sheet(reportData);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Report");
-    XLSX.writeFile(wb, `dorm-report-${reportType}-${Date.now()}.xlsx`);
+    if (columns.length === 0) return;
+    const { default: writeXlsxFile } = await import("write-excel-file/browser");
+    const headerRow = columns.map((col) => ({
+      value: col,
+      type: String,
+      fontWeight: "bold" as const,
+      backgroundColor: "#0d4b97",
+      textColor: "#ffffff",
+    }));
+    const bodyRows = reportData.map((row) =>
+      columns.map((col) => {
+        const val = (row as Record<string, unknown>)[col];
+        if (typeof val === "number" && Number.isFinite(val)) {
+          return { value: val, type: Number };
+        }
+        return { value: String(val ?? "-"), type: String };
+      })
+    );
+    const colWidths = columns.map((col) => {
+      const maxLen = reportData.reduce((acc, row) => {
+        const len = String((row as Record<string, unknown>)[col] ?? "").length;
+        return Math.max(acc, len);
+      }, col.length);
+      return { width: Math.min(Math.max(maxLen + 3, 12), 45) };
+    });
+    await writeXlsxFile([headerRow, ...bodyRows], {
+      sheet: "Report",
+      columns: colWidths,
+    }).toFile(`dorm-report-${reportType}-${Date.now()}.xlsx`);
   };
 
   const handleExportCsv = () => {
