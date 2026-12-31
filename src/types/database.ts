@@ -29,6 +29,7 @@ export interface Profile {
   avatar_url: string | null;
   preferred_language: Language;
   room_id?: string | null;
+  member_id?: string | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -70,6 +71,7 @@ export interface Member {
   phone: string;
   room_id: string | null;
   check_in_date: string;
+  date_of_birth?: string | null;
   contract_end_date?: string | null;
   status: MemberStatus;
   notes: string | null;
